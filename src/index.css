@@ -1,0 +1,599 @@
+@import "tailwindcss";
+
+/* ─── Phase 19: Investment Light Theme Design System ─── */
+@theme {
+  --color-invest-blue: #0f3d5e;
+  --color-invest-blue-light: #1a5a85;
+  --color-invest-blue-muted: #e8f0f6;
+  --color-invest-gold: #d4a017;
+  --color-invest-gold-muted: #fbf5e6;
+  --color-invest-cta: #e67e22;
+  --color-invest-cta-hover: #cf6d17;
+  --color-section-alt: #f8fafc;
+  --color-invest-border: #e5e7eb;
+  --color-invest-text: #111827;
+  --color-invest-muted: #6b7280;
+  --color-invest-success: #10b981;
+  --color-invest-danger: #ef4444;
+
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+
+:root {
+  --invest-blue: #0f3d5e;
+  --invest-gold: #d4a017;
+  --invest-cta: #e67e22;
+  --invest-bg: #ffffff;
+  --invest-section-alt: #f8fafc;
+  --invest-border: #e5e7eb;
+  --invest-text: #111827;
+  --invest-muted: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  overflow-x: hidden;
+  background: var(--invest-bg);
+  color: var(--invest-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+#root {
+  min-height: 100%;
+}
+
+/* iOS Safari: 100vh ignores the collapsing toolbar; dvh tracks the visible viewport. */
+.app-viewport {
+  height: 100vh;
+  height: 100dvh;
+}
+
+body.mobile-menu-open {
+  overflow: hidden;
+}
+
+body.mobile-menu-open [data-mobile-floating] {
+  display: none;
+}
+
+/* Typography */
+.text-body-lg {
+  font-size: 1.125rem;
+  line-height: 1.75;
+}
+
+.text-body {
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+@media (min-width: 768px) {
+  .text-body-lg {
+    font-size: 1.125rem;
+  }
+}
+
+.heading-hero {
+  font-size: clamp(1.75rem, 2.4vw + 0.9rem, 2.6rem);
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--invest-text);
+}
+
+.heading-page {
+  font-size: clamp(1.75rem, 2.5vw + 1rem, 2.5rem);
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--invest-text);
+}
+
+.heading-section {
+  font-size: clamp(1.5rem, 2vw + 0.5rem, 2rem);
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--invest-text);
+}
+
+.label-section {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--invest-gold);
+}
+
+/* Layout */
+.section-alt {
+  background-color: var(--invest-section-alt);
+}
+
+.public-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--invest-bg);
+  color: var(--invest-text);
+}
+
+/* Buttons */
+.btn-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  background-color: var(--invest-cta);
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #fff;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-cta:hover {
+  background-color: #cf6d17;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  background-color: var(--invest-blue);
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #fff;
+  transition: background-color 0.15s ease;
+}
+
+.btn-primary:hover {
+  background-color: #1a5a85;
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--invest-border);
+  background-color: #fff;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--invest-text);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-outline:hover {
+  border-color: var(--invest-blue);
+  background-color: var(--invest-section-alt);
+}
+
+/* Cards */
+.invest-card {
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid var(--invest-border);
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(15 61 94 / 6%);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.invest-card:hover {
+  box-shadow: 0 8px 24px rgb(15 61 94 / 10%);
+  transform: translateY(-2px);
+}
+
+.property-card {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid var(--invest-border);
+  background: #fff;
+  text-align: left;
+  box-shadow: 0 1px 3px rgb(15 61 94 / 6%);
+  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+.property-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 10px 28px rgb(15 61 94 / 12%);
+  transform: translateY(-2px);
+}
+
+/* Header */
+.public-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  overflow: visible;
+  border-bottom: 1px solid var(--invest-border);
+  background: rgb(255 255 255 / 97%);
+  box-shadow: 0 1px 3px rgb(15 61 94 / 4%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* Hero */
+.hero-investment {
+  position: relative;
+  min-height: 360px;
+  overflow: hidden;
+  background: var(--invest-section-alt);
+}
+
+@media (min-width: 768px) {
+  .hero-investment {
+    min-height: 440px;
+  }
+}
+
+.hero-investment__overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    rgb(255 255 255 / 92%) 0%,
+    rgb(255 255 255 / 78%) 45%,
+    rgb(255 255 255 / 35%) 100%
+  );
+}
+
+/* Blog / report prose */
+.article-prose {
+  max-width: 50rem;
+  margin-inline: auto;
+  font-size: 1.125rem;
+  line-height: 1.75;
+  color: var(--invest-text);
+}
+
+.article-prose p {
+  margin-bottom: 1.25rem;
+}
+
+.blog-cover-image,
+.blog-content-image {
+  display: block;
+  margin-inline: auto;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(72vh, 640px);
+  object-fit: contain;
+  object-position: center;
+  border-radius: 1rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+}
+
+.article-prose img,
+.prose img {
+  display: block;
+  margin-inline: auto;
+  width: auto !important;
+  max-width: 100%;
+  height: auto !important;
+  max-height: min(72vh, 640px);
+  object-fit: contain !important;
+  object-position: center;
+}
+
+/* Scrollbar (admin + modals) */
+.app-scroll {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.app-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.app-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.app-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.app-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+/* ─── Dashboard Light Theme Mode ─── */
+.theme-light {
+  color-scheme: light;
+}
+
+.theme-light body {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.theme-light .admin-layout-root {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+.theme-light header {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+  border-color: #e2e8f0 !important;
+}
+
+.theme-light .admin-header-title {
+  background-image: none !important;
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+}
+
+.theme-light aside {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+.theme-light main {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+/* Primary Card & Surface Backgrounds */
+.theme-light .bg-slate-950,
+.theme-light .bg-slate-950\/95,
+.theme-light .bg-slate-950\/90,
+.theme-light .bg-slate-950\/80,
+.theme-light .bg-slate-950\/70,
+.theme-light .bg-slate-950\/60,
+.theme-light .bg-slate-900,
+.theme-light .bg-slate-900\/95,
+.theme-light .bg-slate-900\/90,
+.theme-light .bg-slate-900\/80,
+.theme-light .bg-slate-900\/70,
+.theme-light .bg-slate-900\/60,
+.theme-light .bg-slate-850 {
+  background-color: #ffffff !important;
+  color: #0f172a;
+}
+
+/* Secondary / Nested Sub-Card Blocks */
+.theme-light .bg-slate-950\/50,
+.theme-light .bg-slate-950\/40,
+.theme-light .bg-slate-950\/30,
+.theme-light .bg-slate-950\/20,
+.theme-light .bg-slate-900\/50,
+.theme-light .bg-slate-900\/40,
+.theme-light .bg-slate-900\/35,
+.theme-light .bg-slate-900\/30,
+.theme-light .bg-slate-900\/20,
+.theme-light .bg-slate-900\/10 {
+  background-color: #f8fafc !important;
+  color: #0f172a;
+}
+
+/* Neutral Buttons, Chips & Badges */
+.theme-light .bg-slate-800,
+.theme-light .bg-slate-800\/90,
+.theme-light .bg-slate-800\/80,
+.theme-light .bg-slate-800\/70,
+.theme-light .bg-slate-800\/60,
+.theme-light .bg-slate-800\/50,
+.theme-light .bg-slate-800\/40 {
+  background-color: #f1f5f9 !important;
+  color: #1e293b !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Tinted Cards & Banners */
+.theme-light .bg-rose-950\/10,
+.theme-light .bg-rose-950\/20 {
+  background-color: #fff1f2 !important;
+}
+
+.theme-light .bg-emerald-950\/10,
+.theme-light .bg-emerald-950\/20 {
+  background-color: #f0fdf4 !important;
+}
+
+.theme-light .bg-amber-950\/10,
+.theme-light .bg-amber-950\/20 {
+  background-color: #fffbeb !important;
+}
+
+.theme-light .bg-blue-950\/10,
+.theme-light .bg-blue-950\/20,
+.theme-light .bg-blue-950\/40 {
+  background-color: #eff6ff !important;
+}
+
+/* Gradient Cards (e.g. Executive Summary) */
+.theme-light .from-slate-950,
+.theme-light .from-slate-900,
+.theme-light .from-slate-900\/80,
+.theme-light .from-slate-900\/70,
+.theme-light .from-slate-900\/50 {
+  --tw-gradient-from: #ffffff var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(255 255 255 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), #f8fafc var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+.theme-light .to-slate-950,
+.theme-light .to-slate-900,
+.theme-light .to-slate-900\/70,
+.theme-light .to-slate-900\/50,
+.theme-light .to-slate-900\/80 {
+  --tw-gradient-to: #f1f5f9 var(--tw-gradient-to-position) !important;
+}
+
+/* Card Borders & Dividers */
+.theme-light .border-slate-950,
+.theme-light .border-slate-950\/80,
+.theme-light .border-slate-950\/60,
+.theme-light .border-slate-950\/50,
+.theme-light .border-slate-900,
+.theme-light .border-slate-900\/80,
+.theme-light .border-slate-900\/60,
+.theme-light .border-slate-900\/50,
+.theme-light .border-slate-800,
+.theme-light .border-slate-800\/80,
+.theme-light .border-slate-800\/60,
+.theme-light .border-slate-800\/50,
+.theme-light .border-slate-700,
+.theme-light .border-slate-700\/60,
+.theme-light .border-slate-700\/50 {
+  border-color: #e2e8f0 !important;
+}
+
+.theme-light .divide-slate-950 > :not([hidden]) ~ :not([hidden]),
+.theme-light .divide-slate-900 > :not([hidden]) ~ :not([hidden]),
+.theme-light .divide-slate-800 > :not([hidden]) ~ :not([hidden]),
+.theme-light .divide-slate-700 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+/* Card Elevation & Crisp Shadow */
+.theme-light .rounded-2xl.border,
+.theme-light .rounded-xl.border {
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.03);
+}
+
+/* Hover States */
+.theme-light .hover\:bg-slate-950:hover,
+.theme-light .hover\:bg-slate-900:hover,
+.theme-light .hover\:bg-slate-900\/80:hover,
+.theme-light .hover\:bg-slate-900\/60:hover,
+.theme-light .hover\:bg-slate-850:hover,
+.theme-light .hover\:bg-slate-800:hover,
+.theme-light .hover\:bg-slate-700:hover {
+  background-color: #f1f5f9 !important;
+}
+
+.theme-light .hover\:border-slate-800:hover,
+.theme-light .hover\:border-slate-700:hover,
+.theme-light .hover\:border-slate-600:hover {
+  border-color: #cbd5e1 !important;
+}
+
+/* General Text Contrast */
+.theme-light .text-white {
+  color: #0f172a !important;
+}
+
+.theme-light .text-slate-100 {
+  color: #0f172a !important;
+}
+
+.theme-light .text-slate-200 {
+  color: #1e293b !important;
+}
+
+.theme-light .text-slate-300 {
+  color: #334155 !important;
+}
+
+.theme-light .text-slate-400 {
+  color: #64748b !important;
+}
+
+.theme-light .text-slate-500 {
+  color: #64748b !important;
+}
+
+/* PRESERVE WHITE TEXT ON COLORED BUTTONS, BADGES, AND CHIPS */
+.theme-light [class*="bg-rose-"] .text-white,
+.theme-light [class*="bg-rose-"].text-white,
+.theme-light [class*="bg-emerald-"] .text-white,
+.theme-light [class*="bg-emerald-"].text-white,
+.theme-light [class*="bg-blue-"] .text-white,
+.theme-light [class*="bg-blue-"].text-white,
+.theme-light [class*="bg-indigo-"] .text-white,
+.theme-light [class*="bg-indigo-"].text-white,
+.theme-light [class*="bg-violet-"] .text-white,
+.theme-light [class*="bg-violet-"].text-white,
+.theme-light [class*="bg-amber-"] .text-white,
+.theme-light [class*="bg-amber-"].text-white,
+.theme-light [class*="bg-red-"] .text-white,
+.theme-light [class*="bg-red-"].text-white,
+.theme-light [class*="bg-green-"] .text-white,
+.theme-light [class*="bg-green-"].text-white,
+.theme-light [class*="bg-sky-"] .text-white,
+.theme-light [class*="bg-sky-"].text-white,
+.theme-light [class*="bg-black"].text-white,
+.theme-light [class*="bg-black/"] .text-white,
+.theme-light [class*="bg-black/"].text-white,
+.theme-light [class*="from-amber-500"] .text-white,
+.theme-light [class*="from-amber-500"].text-white,
+.theme-light .btn-cta,
+.theme-light .btn-cta *,
+.theme-light [class*="btn-"] .text-white {
+  color: #ffffff !important;
+}
+
+/* Form Controls */
+.theme-light input,
+.theme-light select,
+.theme-light textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+.theme-light select option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+.theme-light input::placeholder,
+.theme-light textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Table Headers & Rows inside Cards */
+.theme-light thead,
+.theme-light thead tr,
+.theme-light thead th {
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  border-color: #e2e8f0 !important;
+}
+
+.theme-light tbody tr {
+  border-color: #e2e8f0 !important;
+  background-color: #ffffff;
+}
+
+.theme-light tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+/* Modals & Dialog Card Surfaces */
+.theme-light [role="dialog"],
+.theme-light [class*="z-50"] [class*="bg-slate-950"],
+.theme-light [class*="z-50"] [class*="bg-slate-900"] {
+  background-color: #ffffff !important;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.15) !important;
+}
+
