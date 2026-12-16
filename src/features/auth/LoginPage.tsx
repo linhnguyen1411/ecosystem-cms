@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Sparkles, LogIn, UserPlus, AlertCircle, CheckCircle2, ShieldAlert, ArrowRight } from 'lucide-react';
 import { register, requestPasswordReset, resetPassword } from '../../services/api';
 import type { AuthUser } from '../../types';
+import { SITE } from '../../seo/siteConfig';
 
 export function AuthLoadingScreen() {
   return (
@@ -179,7 +180,7 @@ export default function LoginPage({
         <div className="text-center space-y-2">
           <div className="inline-flex items-center justify-center gap-2 text-rose-400 text-xs font-bold uppercase tracking-wider">
             <Sparkles className="w-4 h-4" />
-            Real Estate AI Marketing Agent CMS
+            {SITE.name} CMS
           </div>
           <h1 className="text-2xl font-bold text-white">
             {isAdminPortal

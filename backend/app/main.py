@@ -13,13 +13,16 @@ from .routers import (
     analytics,
     audit,
     auth,
+    automations,
     blog,
+    bds_source,
     channels,
     chat,
     customers,
     dashboard,
     dedupe,
     health,
+    lead_magnet,
     leads,
     moderation,
     notifications,
@@ -28,7 +31,10 @@ from .routers import (
     rbac_admin,
     sales,
     seo,
+    service_cms,
+    satellite,
     settings as settings_router,
+    site_products,
     shortlinks,
     team,
     users,
@@ -50,6 +56,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+API_VERSION = "v1"
+
+
+@app.middleware("http")
+async def api_version_middleware(request: Request, call_next):
+    path = request.scope.get("path") or ""
+    if path.startswith("/api/v1/"):
+        request.scope["path"] = "/api/" + path[len("/api/v1/") :]
+        request.scope["raw_path"] = request.scope["path"].encode("utf-8")
+    response = await call_next(request)
+    response.headers["X-API-Version"] = API_VERSION
+    return response
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -87,12 +107,14 @@ for module in (
     auth,
     ai_gateway,
     ai_keys,
+    automations,
     channels,
     dedupe,
     wallet,
     properties,
     moderation,
     public,
+    lead_magnet,
     chat,
     customers,
     leads,
@@ -110,6 +132,10 @@ for module in (
     rbac_admin,
     blog,
     dashboard,
+    site_products,
+    bds_source,
+    service_cms,
+    satellite,
     seo,
 ):
     app.include_router(module.router)

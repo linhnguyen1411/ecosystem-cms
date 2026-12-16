@@ -15,6 +15,7 @@ from ..database import get_db
 from ..deps import AuthContext, get_current_auth
 from ..responses import raise_error, success
 from ..services.audit import write_audit
+from ..services.site_config import get_site_branding
 from ..services.settings import (
     DEFAULT_SETTINGS,
     SECRET_FIELDS,
@@ -48,6 +49,7 @@ def _agent_sync_stats(db: Session) -> dict:
 PUBLIC_SETTING_KEYS = (
     "site_name",
     "site_url",
+    "site_domain",
     "hotline",
     "hotline_display",
     "project_display_order",
@@ -60,7 +62,14 @@ PUBLIC_SETTING_KEYS = (
 @router.get("/api/public/settings")
 def public_settings(db: Session = Depends(get_db)):
     settings = get_app_settings(db)
-    return success({key: settings.get(key, DEFAULT_SETTINGS.get(key)) for key in PUBLIC_SETTING_KEYS})
+    payload = {key: settings.get(key, DEFAULT_SETTINGS.get(key)) for key in PUBLIC_SETTING_KEYS}
+    branding = get_site_branding(db)
+    payload["site_url"] = branding["site_url"]
+    payload["site_domain"] = branding["site_domain"]
+    payload["site_name"] = branding["site_name"]
+    payload["hotline"] = branding["hotline"]
+    payload["hotline_display"] = branding["hotline_display"]
+    return success(payload)
 
 
 @router.get("/api/settings")
@@ -69,7 +78,11 @@ def get_settings_route(
     db: Session = Depends(get_db),
 ):
     ctx.require_scope("settings.system")
-    return success(mask_settings(get_app_settings(db)))
+    data = mask_settings(get_app_settings(db))
+    branding = get_site_branding(db)
+    data["site_url"] = data.get("site_url") or branding["site_url"]
+    data["site_domain"] = data.get("site_domain") or branding["site_domain"]
+    return success(data)
 
 
 @router.put("/api/settings")

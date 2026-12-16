@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileText, RefreshCw } from 'lucide-react';
 import type { LeadMagnetContentMeta } from '../../types/leadMagnetContent';
+import { apiRequest } from '../../services/api';
 
 const SOURCE_LABELS: Record<LeadMagnetContentMeta['source'], string> = {
   'static-framework': 'static-framework',
@@ -23,10 +24,8 @@ const TYPE_LABELS: Record<LeadMagnetContentMeta['contentType'], string> = {
 };
 
 async function fetchLeadMagnetContentMeta(): Promise<LeadMagnetContentMeta[]> {
-  const response = await fetch('/api/lead-magnet-content');
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.message || 'Không tải được dữ liệu');
-  return Array.isArray(json.data) ? json.data : [];
+  const data = await apiRequest<LeadMagnetContentMeta[]>('/api/lead-magnet-content');
+  return Array.isArray(data) ? data : [];
 }
 
 export default function LeadMagnetContentAdmin() {

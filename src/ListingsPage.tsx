@@ -26,6 +26,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { Property, PublicAgentProfile } from './types';
+import { CONTACT, SITE } from './seo/siteConfig';
 import MarkdownContent from './components/MarkdownContent';
 import AgentPublicCard from './components/agent/AgentPublicCard';
 import FloatingContactRail from './components/layout/FloatingContactRail';
@@ -115,7 +116,7 @@ const PUBLIC_CHAT_GUEST_KEY = 'real_estate_public_chat_guest';
 const PUBLIC_LISTING_VIEW_KEY = 'public-featured-view-mode';
 const PUBLIC_SAVED_PROPERTIES_KEY = 'public-saved-properties';
 const PUBLIC_LISTING_PAGE_SIZE = 20;
-const PUBLIC_CHAT_WELCOME = 'Chào anh/chị, em là Lily AI tư vấn BĐS House & Life. Anh/chị đang tìm nhà phố, đất nền Nam Hòa Xuân, căn hộ mua hay thuê ạ?';
+const PUBLIC_CHAT_WELCOME = `Chào anh/chị, em là Lily AI tư vấn BĐS ${SITE.name}. Anh/chị đang tìm nhà phố, đất nền Nam Hòa Xuân, căn hộ mua hay thuê ạ?`;
 
 function readStoredGuestProfile(sessionId: string): PublicChatGuestProfile | null {
   try {
@@ -148,11 +149,11 @@ const SORT_OPTIONS = [
 
 type ListingSortMode = (typeof SORT_OPTIONS)[number]['value'];
 
-const zaloUrl = 'https://zalo.me/0905777594';
-const facebookUrl = 'https://www.facebook.com/estoria.dn';
-const messengerUrl = 'https://m.me/estoria.dn';
-const phoneTel = '+84905777594';
-const phoneNumber = '0905 777 594';
+const zaloUrl = CONTACT.zalo;
+const facebookUrl = CONTACT.facebook;
+const messengerUrl = CONTACT.messenger;
+const phoneTel = CONTACT.phoneTel;
+const phoneNumber = CONTACT.phoneDisplay;
 const publicListingsPath = '/';
 const TRANSACTION_TYPES = ['Bán', 'Cho thuê'];
 
@@ -165,7 +166,7 @@ function getPropertySeoTitle(property: Property) {
   if (type.includes('shophouse')) {
     return limitSeoTitle(`${title} | Shophouse Đà Nẵng Kinh Doanh`, 60);
   }
-  return limitSeoTitle(`${title} | BĐS Đà Nẵng | House & Life`, 60);
+  return limitSeoTitle(`${title} | BĐS Đà Nẵng | ${SITE.name}`, 60);
 }
 
 async function readJsonResponse(response: Response) {
@@ -990,7 +991,7 @@ export default function ListingsPage({
       {
         '@context': 'https://schema.org',
         '@type': 'RealEstateAgent',
-        name: 'House & Life',
+        name: SITE.name,
         url: siteOrigin,
         telephone: '+84905777594',
         areaServed: { '@type': 'City', name: 'Đà Nẵng' },
@@ -1224,7 +1225,7 @@ export default function ListingsPage({
         <link rel="canonical" href={canonicalUrl} />
         <meta property="og:locale" content="vi_VN" />
         <meta property="og:type" content={selectedProperty ? 'product' : 'website'} />
-        <meta property="og:site_name" content="House & Life" />
+        <meta property="og:site_name" content={SITE.name} />
         <meta property="og:url" content={canonicalUrl} />
         <meta property="og:title" content={seoTitle} />
         <meta property="og:description" content={seoDescription} />
@@ -1535,7 +1536,7 @@ export default function ListingsPage({
                 Tìm bất động sản phù hợp tại Đà Nẵng
               </h2>
               <p className="mt-5 leading-7 text-slate-600">
-                Danh sách BĐS House & Life tập trung các loại hình nhà phố, đất nền Nam Hòa Xuân, căn hộ bán và cho thuê tại Đà Nẵng.
+                Danh sách BĐS {SITE.name} tập trung các loại hình nhà phố, đất nền Nam Hòa Xuân, căn hộ bán và cho thuê tại Đà Nẵng.
                 Mỗi sản phẩm được trình bày rõ vị trí, mức giá, diện tích và tình trạng pháp lý để người mua
                 dễ so sánh trước khi đặt lịch xem thực tế.
               </p>
@@ -1990,7 +1991,7 @@ export default function ListingsPage({
                     <div className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Liên hệ nhanh</div>
                     <div className="space-y-2">
                       <a
-                        href="tel:0905777594"
+                        href={`tel:${phoneTel}`}
                         onClick={() => trackPhoneClick('property_sidebar')}
                         className="flex items-center justify-between gap-3 rounded-lg bg-invest-gold-muted px-3 py-2.5 text-sm text-slate-800 transition hover:bg-invest-gold-muted"
                       >
@@ -1998,18 +1999,7 @@ export default function ListingsPage({
                           <Phone className="h-4 w-4 text-invest-gold" />
                           Gọi Mr Linh
                         </span>
-                        <span className="font-bold text-invest-blue">0905 777 594</span>
-                      </a>
-                      <a
-                        href="tel:0984755258"
-                        onClick={() => trackPhoneClick('property_sidebar')}
-                        className="flex items-center justify-between gap-3 rounded-lg bg-invest-gold-muted px-3 py-2.5 text-sm text-slate-800 transition hover:bg-invest-gold-muted"
-                      >
-                        <span className="inline-flex items-center gap-2 font-semibold">
-                          <Phone className="h-4 w-4 text-invest-gold" />
-                          Gọi Ms Hằng
-                        </span>
-                        <span className="font-bold text-invest-blue">0984 755 258</span>
+                        <span className="font-bold text-invest-blue">{phoneNumber}</span>
                       </a>
                       <a
                         href={zaloUrl}
@@ -2163,7 +2153,7 @@ export default function ListingsPage({
         >
           <div className="mx-auto grid max-w-5xl grid-cols-4 gap-2 px-3 pt-2">
             <a
-              href={isBrokerProperty && brokerPhoneClean ? `tel:${brokerPhoneClean}` : "tel:0905777594"}
+              href={isBrokerProperty && brokerPhoneClean ? `tel:${brokerPhoneClean}` : `tel:${phoneTel}`}
               onClick={() => trackPhoneClick('property_mobile_bar')}
               className="flex min-h-[52px] flex-col items-center justify-center rounded-xl bg-slate-950 px-2 py-2 text-center text-[11px] font-bold leading-tight text-white"
             >

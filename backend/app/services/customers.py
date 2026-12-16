@@ -128,7 +128,7 @@ def _apply_access_defaults(ctx, body: dict) -> dict:
 def create_customer(db: Session, ctx, body: dict) -> dict:
     phone_raw = str(body.get("phone") or "").strip()
     if phone_raw and not is_valid_vn_phone(phone_raw):
-        raise_error(400, "Số điện thoại không hợp lệ (VD: 0905 777 594).")
+        raise_error(400, "Số điện thoại không hợp lệ (VD: 0947 92 43 43).")
     phone_norm = normalize_phone(phone_raw)
     duplicate = _find_duplicate_phone(db, phone_norm)
     if duplicate:
@@ -178,7 +178,7 @@ def update_customer(db: Session, ctx, customer: CrmCustomer, body: dict) -> dict
     if "phone" in body:
         phone_raw = str(body.get("phone") or "").strip()
         if phone_raw and not is_valid_vn_phone(phone_raw):
-            raise_error(400, "Số điện thoại không hợp lệ (VD: 0905 777 594).")
+            raise_error(400, "Số điện thoại không hợp lệ (VD: 0947 92 43 43).")
         phone_norm = normalize_phone(phone_raw)
         duplicate = _find_duplicate_phone(db, phone_norm, exclude_id=customer.id)
         if duplicate:

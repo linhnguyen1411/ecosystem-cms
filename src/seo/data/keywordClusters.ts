@@ -299,7 +299,7 @@ export const KEYWORD_CLUSTERS: KeywordCluster[] = [
     id: 'kc-legal-privacy',
     intent: 'INFORMATIONAL',
     primaryKeyword: 'chính sách bảo mật tư vấn bđs',
-    secondaryKeywords: ['bảo vệ dữ liệu khách hàng bđs', 'quyền riêng tư bdsdanang.site'],
+    secondaryKeywords: ['bảo vệ dữ liệu khách hàng bđs', 'quyền riêng tư website bất động sản'],
     targetPageType: PageType.LEGAL,
     targetSlug: '/chinh-sach-bao-mat',
   },

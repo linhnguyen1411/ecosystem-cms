@@ -35,6 +35,7 @@ from ..services.auth_service import (
     to_auth_user,
     to_safe_user,
 )
+from ..services.site_config import get_site_url
 from ..services.common import (
     generate_referral_code,
     is_valid_vn_phone,
@@ -230,7 +231,7 @@ def forgot_password(body: dict = Body(default={}), db: Session = Depends(get_db)
         }
 
     settings = get_settings()
-    base = (settings.app_url or "https://bdsdanang.site").rstrip("/")
+    base = (settings.app_url or get_site_url()).rstrip("/")
     reset_url = f"{base}/dang-nhap?reset={token}"
     try:
         send_password_reset_email(user.email, user.name or "", reset_url)
@@ -326,7 +327,7 @@ def update_profile(
     if not next_name or not next_email:
         raise_error(400, "Tên và email là bắt buộc.")
     if body.get("phone") is not None and next_phone and not is_valid_vn_phone(next_phone):
-        raise_error(400, "Số điện thoại không hợp lệ (VD: 0905 777 594).")
+        raise_error(400, "Số điện thoại không hợp lệ (VD: 0947 92 43 43).")
     email_conflict = (
         db.query(User)
         .filter(User.id != user.id, func.lower(User.email) == next_email)

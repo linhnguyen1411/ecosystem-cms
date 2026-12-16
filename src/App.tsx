@@ -130,6 +130,27 @@ const SalesAdminPage = React.lazy(() => import('./features/sales/pages/SalesAdmi
 const UtilitiesAdminPage = React.lazy(
   () => import('./features/utilities/pages/UtilitiesAdminPage'),
 );
+const SiteProductsPage = React.lazy(
+  () => import('./features/site-products/pages/SiteProductsPage'),
+);
+const AffiliateAdminPage = React.lazy(
+  () => import('./features/affiliate/pages/AffiliateAdminPage'),
+);
+const AuditLogPage = React.lazy(
+  () => import('./features/audit/pages/AuditLogPage'),
+);
+const ServiceCmsPage = React.lazy(
+  () => import('./features/service-cms/pages/ServiceCmsPage'),
+);
+const ServiceReportsPage = React.lazy(
+  () => import('./features/service-cms/pages/ServiceReportsPage'),
+);
+const ContentPlanPage = React.lazy(
+  () => import('./features/service-cms/pages/ContentPlanPage'),
+);
+const SatelliteArticlesPage = React.lazy(
+  () => import('./features/service-cms/pages/SatelliteArticlesPage'),
+);
 
 function ModuleFallback({ label = 'Đang tải module…' }: { label?: string }) {
   return (
@@ -246,6 +267,11 @@ export default function App() {
     location.pathname.startsWith('/admin/agents') || location.pathname.startsWith('/my/agents');
   const isSeoWorkspace =
     location.pathname.startsWith('/admin/seo') || location.pathname.startsWith('/my/seo');
+  const isServiceWorkspace =
+    location.pathname.startsWith('/admin/services') ||
+    location.pathname === '/admin/service-reports' ||
+    location.pathname === '/admin/content-plan' ||
+    location.pathname === '/admin/satellite-articles';
 
   const canManageCmsUsers = isSuper || isLead || hasUserPermission(currentUser, 'user.manage');
   const canManageWebsiteChat = isSuper || hasUserPermission(currentUser, 'website_chat');
@@ -362,7 +388,9 @@ export default function App() {
       if (!isSuper && location.pathname.startsWith('/admin')) {
         // Feature workspaces stay under /admin; backend permissions decide access.
         const featureAllowed =
-          (isAgentWorkspace && canAccessAgent) || (isSeoWorkspace && canAccessSeo);
+          (isAgentWorkspace && canAccessAgent) ||
+          (isSeoWorkspace && canAccessSeo) ||
+          (isServiceWorkspace && canManageSettings);
         if (!featureAllowed) {
           navigate('/my/dashboard', { replace: true });
           return;
@@ -380,7 +408,7 @@ export default function App() {
         navigate('/my/dashboard', { replace: true });
         return;
       }
-      if (!routeTab && !isAgentWorkspace && !isSeoWorkspace && location.pathname !== '/dashboard') {
+      if (!routeTab && !isAgentWorkspace && !isSeoWorkspace && !isServiceWorkspace && location.pathname !== '/dashboard') {
         navigate(isSuper ? '/admin/dashboard' : '/my/dashboard', { replace: true });
       }
     } else if (!isAuthPath) {
@@ -400,15 +428,24 @@ export default function App() {
     routeTab,
     isAgentWorkspace,
     isSeoWorkspace,
+    isServiceWorkspace,
     canAccessAgent,
     canAccessSeo,
+    canManageSettings,
     canUseInternal,
   ]);
 
   useEffect(() => {
     if (!currentUser) return;
-    const allowed = new Set(buildPrimaryNavItems(currentUser).map(i => i.id));
-    buildSecondaryNavItems({ currentUser, canManageWebsiteChat, canManageCmsUsers }).forEach(i => allowed.add(i.id));
+    const allowed = new Set<string>();
+    buildPrimaryNavItems(currentUser).forEach(i => {
+      allowed.add(i.id);
+      i.children?.forEach(child => allowed.add(child.id));
+    });
+    buildSecondaryNavItems({ currentUser, canManageWebsiteChat, canManageCmsUsers }).forEach(i => {
+      allowed.add(i.id);
+      i.children?.forEach(child => allowed.add(child.id));
+    });
     allowed.add('dashboard');
     allowed.add('profile');
     if (canAccessSeoMenu(currentUser)) {
@@ -458,15 +495,25 @@ export default function App() {
       document.title = `Đăng nhập | ${SITE.name}`;
       return;
     }
+    const flatten = (items: ReturnType<typeof buildPrimaryNavItems>): Array<{ id: string; label: string }> => {
+      const out: Array<{ id: string; label: string }> = [];
+      items.forEach(item => {
+        out.push({ id: item.id, label: item.label });
+        if (item.children) out.push(...flatten(item.children));
+      });
+      return out;
+    };
     const label = [
-      ...buildPrimaryNavItems(currentUser),
-      ...buildSecondaryNavItems({
-        currentUser,
-        canManageWebsiteChat,
-        canManageCmsUsers,
-        canManageTeam,
-        canManageRbac,
-      }),
+      ...flatten(buildPrimaryNavItems(currentUser)),
+      ...flatten(
+        buildSecondaryNavItems({
+          currentUser,
+          canManageWebsiteChat,
+          canManageCmsUsers,
+          canManageTeam,
+          canManageRbac,
+        }),
+      ),
       ...SEO_SUBMENU,
       ...AGENT_SUBMENU,
       { id: 'agent-dashboard', label: 'AI Agent' },
@@ -505,7 +552,14 @@ export default function App() {
     };
 
     try {
-      if (tab === 'crm' || tab === 'users') {
+      if (
+        tab === 'crm' ||
+        tab === 'users' ||
+        tab === 'service-reports' ||
+        tab === 'content-plan' ||
+        tab === 'satellite-articles' ||
+        tab.startsWith('service-')
+      ) {
         return;
       }
       if (tab === 'dashboard') {
@@ -958,9 +1012,46 @@ export default function App() {
               {/* ==================================================== */}
               {/* TAB 1: DASHBOARD OVERVIEW */}
               {/* ==================================================== */}
-              {activeTab === 'dashboard' && (
-                <Suspense fallback={<ModuleFallback label="Đang tải Executive KPIs…" />}>
-                  <ExecutiveKpiGrid data={dashboardData} refreshing={refreshing} />
+              {activeTab === 'dashboard' && canManageSettings && (
+                <Suspense fallback={<ModuleFallback label="Đang tải tổng quan dịch vụ…" />}>
+                  <ServiceCmsPage onNotify={showToast} onSelectTab={(tab) => handleSelectNavTab(tab)} />
+                </Suspense>
+              )}
+
+              {activeTab === 'dashboard' && !canManageSettings && (
+                <div className="mx-auto my-12 max-w-lg space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center">
+                  <h3 className="text-lg font-bold text-white">Truy cập bị giới hạn</h3>
+                  <p className="text-xs leading-relaxed text-slate-400">
+                    CMS dịch vụ yêu cầu quyền quản trị cấu hình hệ thống. Vui lòng liên hệ quản trị viên.
+                  </p>
+                </div>
+              )}
+
+              {activeTab.startsWith('service-') && activeTab !== 'service-reports' && (
+                <Suspense fallback={<ModuleFallback label="Đang tải dashboard dịch vụ…" />}>
+                  <ServiceCmsPage
+                    serviceKey={activeTab.slice('service-'.length)}
+                    onNotify={showToast}
+                    onSelectTab={(tab) => handleSelectNavTab(tab)}
+                  />
+                </Suspense>
+              )}
+
+              {activeTab === 'service-reports' && canManageSettings && (
+                <Suspense fallback={<ModuleFallback label="Đang tải báo cáo dịch vụ…" />}>
+                  <ServiceReportsPage onNotify={showToast} />
+                </Suspense>
+              )}
+
+              {activeTab === 'content-plan' && canManageSettings && (
+                <Suspense fallback={<ModuleFallback label="Đang tải kế hoạch 14 ngày…" />}>
+                  <ContentPlanPage onNotify={showToast} />
+                </Suspense>
+              )}
+
+              {activeTab === 'satellite-articles' && canManageSettings && (
+                <Suspense fallback={<ModuleFallback label="Đang tải bài vệ tinh…" />}>
+                  <SatelliteArticlesPage onNotify={showToast} />
                 </Suspense>
               )}
 
@@ -1088,6 +1179,24 @@ export default function App() {
                       void refreshNavigationCounts();
                     }}
                   />
+                </Suspense>
+              )}
+
+              {activeTab === 'site-products' && canManageSettings && (
+                <Suspense fallback={<ModuleFallback label="Đang tải sản phẩm vệ tinh…" />}>
+                  <SiteProductsPage onNotify={showToast} />
+                </Suspense>
+              )}
+
+              {activeTab === 'affiliate' && canManageSettings && (
+                <Suspense fallback={<ModuleFallback label="Đang tải affiliate…" />}>
+                  <AffiliateAdminPage onNotify={showToast} />
+                </Suspense>
+              )}
+
+              {activeTab === 'audit' && canManageSettings && (
+                <Suspense fallback={<ModuleFallback label="Đang tải nhật ký hoạt động…" />}>
+                  <AuditLogPage onNotify={showToast} />
                 </Suspense>
               )}
 

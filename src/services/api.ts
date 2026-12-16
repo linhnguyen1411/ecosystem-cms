@@ -660,6 +660,91 @@ export function deleteProperty(propertyId: string, options?: { hard?: boolean })
   });
 }
 
+export function renewProperty(propertyId: string, reason?: string) {
+  return apiRequest<Property>(`/api/properties/${encodeURIComponent(propertyId)}/renew`, {
+    method: 'POST',
+    body: JSON.stringify(reason ? { reason } : {})
+  });
+}
+
+export interface PropertyPreviewData {
+  preview: Partial<Property> & {
+    gallery_images?: string[];
+    selling_points?: string[];
+    description?: string;
+    rich_description?: string;
+  };
+  preview_mode: boolean;
+  property_id: string;
+  status: string;
+  sale_status: string;
+  is_public: boolean;
+  has_pending_edits: boolean;
+  rejection_reason?: string | null;
+  public_url: string;
+  hotline: string;
+}
+
+export function getPropertyPreview(propertyId: string) {
+  return apiRequest<PropertyPreviewData>(`/api/properties/${encodeURIComponent(propertyId)}/preview`);
+}
+
+export interface PropertyShareTemplate {
+  id: string;
+  channel: 'fanpage' | 'group' | string;
+  label: string;
+  content: string;
+  status: 'pending_approval' | 'approved' | 'rejected' | string;
+  requires_human_approval: boolean;
+  auto_publish: boolean;
+  generated_at?: string | null;
+  generated_by?: string | null;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
+  rejection_reason?: string | null;
+  history?: Array<{ action: string; actor_id?: string; at?: string | null; reason?: string | null }>;
+}
+
+export interface PropertyShareTemplatesData {
+  property_id: string;
+  templates: PropertyShareTemplate[];
+  requires_human_approval: boolean;
+  auto_publish: boolean;
+}
+
+export interface PropertyShareTemplateReviewData extends PropertyShareTemplatesData {
+  template: PropertyShareTemplate;
+  posted: boolean;
+}
+
+export function getPropertyShareTemplates(propertyId: string) {
+  return apiRequest<PropertyShareTemplatesData>(
+    `/api/properties/${encodeURIComponent(propertyId)}/share-templates`
+  );
+}
+
+export function generatePropertyShareTemplates(propertyId: string) {
+  return apiRequest<PropertyShareTemplatesData>(
+    `/api/properties/${encodeURIComponent(propertyId)}/share-templates/generate`,
+    { method: 'POST', body: JSON.stringify({}) }
+  );
+}
+
+export function reviewPropertyShareTemplate(
+  propertyId: string,
+  templateId: string,
+  action: 'approve' | 'reject',
+  reason?: string
+) {
+  return apiRequest<PropertyShareTemplateReviewData>(
+    `/api/properties/${encodeURIComponent(propertyId)}/share-templates/${encodeURIComponent(templateId)}/${action}`,
+    {
+      method: 'POST',
+      body: action === 'reject' ? JSON.stringify({ reason: reason || '' }) : undefined,
+    }
+  );
+}
+
 export interface DedupeMemberSummary {
   id: string;
   title: string;

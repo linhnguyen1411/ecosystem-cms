@@ -1,0 +1,115 @@
+{
+  "schema": "cms-path-redirects-v1",
+  "source": "backend/app/routers/seo.py",
+  "notes": "Path-only map handled by the FastAPI app before rendering. Domain migration and nginx changes require separate written approval.",
+  "entries": [
+    {
+      "from": "/bat-dong-san/can-ho",
+      "to": "/can-ho-cao-cap-da-nang",
+      "status": 301,
+      "group": "hardcoded"
+    },
+    {
+      "from": "/bat-dong-san/dat-nen",
+      "to": "/nam-hoa-xuan/dat-nen",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/bat-dong-san/fpt-city",
+      "to": "/fpt-city-va-lang-dai-hoc",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/bat-dong-san/hoa-xuan",
+      "to": "/hoa-xuan",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/bat-dong-san/mai-dang-chon",
+      "to": "/ngu-hanh-son",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/bat-dong-san/nam-da-nang",
+      "to": "/bat-dong-san-nam-da-nang",
+      "status": 301,
+      "group": "hardcoded"
+    },
+    {
+      "from": "/bat-dong-san/nha-pho",
+      "to": "/nam-hoa-xuan/nha-pho",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/bds-da-nang",
+      "to": "/bat-dong-san",
+      "status": 301,
+      "group": "hardcoded"
+    },
+    {
+      "from": "/bds-dau-tu",
+      "to": "/bat-dong-san-dau-tu-da-nang",
+      "status": 301,
+      "group": "hardcoded"
+    },
+    {
+      "from": "/bds-gia-dau-tu",
+      "to": "/bat-dong-san-dau-tu-da-nang",
+      "status": 301,
+      "group": "hardcoded"
+    },
+    {
+      "from": "/can-ho",
+      "to": "/can-ho-cao-cap-da-nang",
+      "status": 301,
+      "group": "hardcoded"
+    },
+    {
+      "from": "/can-ho-da-nang-cho-thue",
+      "to": "/cho-thue",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/dat-nen",
+      "to": "/nam-hoa-xuan/dat-nen",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/dat-nen-nam-da-nang",
+      "to": "/nam-hoa-xuan/dat-nen",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/dat-nen-nam-hoa-xuan-da-nang",
+      "to": "/nam-hoa-xuan/dat-nen",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/nam-da-nang",
+      "to": "/bat-dong-san-nam-da-nang",
+      "status": 301,
+      "group": "hardcoded"
+    },
+    {
+      "from": "/nha-pho",
+      "to": "/nam-hoa-xuan/nha-pho",
+      "status": 301,
+      "group": "pillar"
+    },
+    {
+      "from": "/shophouse",
+      "to": "/shophouse-khoi-de-da-nang",
+      "status": 301,
+      "group": "hardcoded"
+    }
+  ]
+}

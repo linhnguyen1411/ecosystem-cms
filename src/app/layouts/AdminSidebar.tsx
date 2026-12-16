@@ -4,9 +4,7 @@ import {
   ChevronRight,
   Bot,
   Newspaper,
-  Zap,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import type { NavigationCountsView, NavItemConfig } from '../navigation/navigationTypes';
 import {
   AGENT_SUBMENU,
@@ -19,7 +17,6 @@ import {
   type ExtraNavBadges,
 } from '../navigation/sidebarConfig';
 import { AGENT_TAB_TO_PATH, SEO_TAB_TO_PATH, adminTabPath } from '../navigation/tabPaths';
-import { buildQuickPostPath } from '../../features/properties/postEntry';
 import type { AuthUser } from '../../types';
 
 function resolveBadge(
@@ -166,14 +163,6 @@ export default function AdminSidebar({
         }`}
       >
         <div className="space-y-1">
-          <Link
-            to={buildQuickPostPath(portal)}
-            onClick={onCloseMenu}
-            className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 py-2.5 text-sm font-bold text-white shadow-sm shadow-rose-950/40 transition-colors hover:bg-rose-500"
-          >
-            <Zap className="h-4 w-4" />
-            Đăng tin bất động sản
-          </Link>
           <div className="px-3 py-2 text-xs font-semibold text-slate-600 tracking-wider uppercase">
             Menu chính
           </div>

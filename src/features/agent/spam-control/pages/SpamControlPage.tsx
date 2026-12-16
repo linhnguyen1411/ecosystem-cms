@@ -208,7 +208,7 @@ export default function SpamControlPage({ canManage }: Props) {
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
                   value={phoneRaw}
                   onChange={e => setPhoneRaw(e.target.value)}
-                  placeholder="0905 777 594 / +84905777594"
+                  placeholder="0947 92 43 43 / +84947924343"
                 />
                 {phonePreview && (
                   <span className="mt-1 block text-[11px] text-emerald-400">

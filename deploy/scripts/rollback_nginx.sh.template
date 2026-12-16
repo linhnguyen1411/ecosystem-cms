@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# TEMPLATE rollback nhanh nginx về upstream Node cũ. KHÔNG chạy trên VPS khi chưa được duyệt.
+# Điền biến môi trường hoặc thay placeholder trước khi dùng:
+#   NGINX_SITE_CONF=/etc/nginx/sites-available/<site>
+#   NGINX_BACKUP_FILE=/duong-dan/backup/nginx-site.conf.bak
+set -euo pipefail
+
+NGINX_SITE_CONF="${NGINX_SITE_CONF:-<NGINX_SITE_CONF>}"
+NGINX_BACKUP_FILE="${NGINX_BACKUP_FILE:-<NGINX_BACKUP_FILE>}"
+NGINX_BIN="${NGINX_BIN:-nginx}"
+SYSTEMCTL_BIN="${SYSTEMCTL_BIN:-systemctl}"
+
+case "$NGINX_SITE_CONF$NGINX_BACKUP_FILE" in
+  *"<"*">"*)
+    echo "Từ chối: còn placeholder <...> chưa thay." >&2
+    exit 1
+    ;;
+esac
+
+if [ ! -f "$NGINX_BACKUP_FILE" ]; then
+  echo "Không tìm thấy file backup nginx: $NGINX_BACKUP_FILE" >&2
+  exit 1
+fi
+
+STAMP="$(date +%Y%m%d-%H%M%S)"
+cp "$NGINX_SITE_CONF" "${NGINX_SITE_CONF}.pre-rollback-${STAMP}"
+cp "$NGINX_BACKUP_FILE" "$NGINX_SITE_CONF"
+
+"$NGINX_BIN" -t
+"$SYSTEMCTL_BIN" reload nginx
+echo "Đã rollback $NGINX_SITE_CONF về backup $NGINX_BACKUP_FILE. Kiểm tra upstream cũ và log 5xx."

@@ -44,7 +44,7 @@ export function getPropertyThumbnailUrl(
   variant?: PropertyImageVariant,
 ): string {
   if (!property) return CARD_FALLBACK;
-  if (property.id && hasEmbeddedImage(property)) {
+  if (property.id && hasEmbeddedImage(property) && getPropertyFirstImage(property)) {
     return applyImageVariant(
       `/property-images/${encodeURIComponent(property.id)}/${index}.jpg`,
       variant,

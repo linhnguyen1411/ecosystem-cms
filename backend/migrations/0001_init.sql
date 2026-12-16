@@ -668,4 +668,4 @@ CREATE TABLE IF NOT EXISTS core.short_link_clicks (
 );
 
 -- Default core.site_products seed (bds satellite)
-INSERT INTO core.site_products (id, key, name, domain, kind, status, config, created_at, updated_at) VALUES ('site-bds', 'bds', 'Bất động sản Đà Nẵng', 'https://bdsdanang.site', 'flagship', 'active', '{}'::jsonb, NOW(), NOW()) ON CONFLICT (key) DO NOTHING;
+INSERT INTO core.site_products (id, key, name, domain, kind, status, config, created_at, updated_at) VALUES ('site-bds', 'bds', 'Bất động sản Đà Nẵng', '', 'flagship', 'active', '{}'::jsonb, NOW(), NOW()) ON CONFLICT (key) DO NOTHING;

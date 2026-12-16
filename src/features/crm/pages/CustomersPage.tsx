@@ -164,7 +164,7 @@ export default function CustomersPage({
       return;
     }
     if (!isValidVnPhone(trimmedPhone)) {
-      onNotify('Số điện thoại không hợp lệ (VD: 0905 777 594).', 'error');
+      onNotify('Số điện thoại không hợp lệ (VD: 0947 92 43 43).', 'error');
       return;
     }
     setSaving(true);

@@ -102,7 +102,7 @@ export default function SystemSettingsPage({ onNotify, onSettingsSaved }: Props)
                 type="text"
                 value={settings.site_url || ''}
                 onChange={e => setSettings({ ...settings, site_url: e.target.value })}
-                placeholder="https://bdsdanang.site"
+                placeholder="https://ten-mien-cua-ban.vn"
                 className={inputClass}
               />
             </div>

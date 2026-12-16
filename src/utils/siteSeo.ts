@@ -1,13 +1,13 @@
 import { Property } from '../types';
 import { resolvePropertyItemTitle } from '../seo/utils/buildPropertyItemTitle';
 import { formatPrice } from './propertyDisplay';
+import { SITE } from '../seo/siteConfig';
 
-export const SITE_BRAND = 'House & Life';
+export const SITE_BRAND = SITE.name;
 
-export const DEFAULT_SEO_TITLE = 'House & Life | BĐS Đà Nẵng - Nhà Phố, Đất Nền Nam Hòa Xuân, Căn Hộ & Cho Thuê';
+export const DEFAULT_SEO_TITLE = SITE.defaultTitle;
 
-export const DEFAULT_SEO_DESCRIPTION =
-  'House & Life — Vững tâm an cư, kiến tạo tương lai. Chuyên mua bán nhà phố, đất nền Nam Hòa Xuân, bán và cho thuê căn hộ tại Đà Nẵng. Pháp lý rõ, hỗ trợ xem nhà đất 24/7.';
+export const DEFAULT_SEO_DESCRIPTION = SITE.defaultDescription;
 
 export const DEFAULT_SEO_KEYWORDS = [
   'nhà phố đà nẵng',
@@ -77,16 +77,16 @@ export function buildPropertySeoTitle(property: Property) {
   const type = getPropertyTypeLabel(property).toLowerCase();
 
   if (isLandProperty(property)) {
-    return limitSeoTitle(`${title} | Đất Nền Đà Nẵng | House & Life`);
+    return limitSeoTitle(`${title} | Đất Nền Đà Nẵng | ${SITE.name}`);
   }
   if (isTownhouseProperty(property)) {
-    return limitSeoTitle(`${title} | Nhà Phố Đà Nẵng | House & Life`);
+    return limitSeoTitle(`${title} | Nhà Phố Đà Nẵng | ${SITE.name}`);
   }
   if (type.includes('căn') || type.includes('can')) {
-    return limitSeoTitle(`${title} | Căn Hộ Đà Nẵng | House & Life`);
+    return limitSeoTitle(`${title} | Căn Hộ Đà Nẵng | ${SITE.name}`);
   }
   if (isSunGroupProperty(property)) {
-    return limitSeoTitle(`${title} | BĐS Sun Group Đà Nẵng | House & Life`);
+    return limitSeoTitle(`${title} | BĐS Sun Group Đà Nẵng | ${SITE.name}`);
   }
 
   return limitSeoTitle(`${title} | BĐS Đà Nẵng | ${SITE_BRAND}`);
@@ -101,7 +101,7 @@ export function buildPropertySeoDescription(property: Property) {
 
   if (isLandProperty(property)) {
     return truncateSeoText(
-      `Đất nền tại ${location}${area ? `, ${area}` : ''}, giá ${price}, ${legal}. House & Life hỗ trợ xem đất thực tế và kiểm tra quy hoạch 24/7.`
+      `Đất nền tại ${location}${area ? `, ${area}` : ''}, giá ${price}, ${legal}. ${SITE.name} hỗ trợ xem đất thực tế và kiểm tra quy hoạch 24/7.`
     );
   }
 

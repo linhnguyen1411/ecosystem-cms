@@ -1,22 +1,52 @@
 import { buildTitle } from './utils/buildTitle';
 import { normalizeCanonical } from './utils/normalizeCanonical';
 
+function resolveSiteUrl(): string {
+  const configured = String(import.meta.env.VITE_SITE_URL || '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  return 'http://localhost:5173';
+}
+
+function resolveSiteDomain(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+const SITE_URL = resolveSiteUrl();
+const SITE_DOMAIN = resolveSiteDomain(SITE_URL);
+const BRAND_NAME = String(import.meta.env.VITE_BRAND_NAME || '').trim() || 'House & Life';
+const HOTLINE_DISPLAY = String(import.meta.env.VITE_HOTLINE || import.meta.env.VITE_HOTLINE_DISPLAY || '').trim() || '0947 92 43 43';
+const HOTLINE_DIGITS = HOTLINE_DISPLAY.replace(/\D/g, '');
+const HOTLINE_TEL = HOTLINE_DIGITS.startsWith('0')
+  ? `+84${HOTLINE_DIGITS.slice(1)}`
+  : `+${HOTLINE_DIGITS}`;
+const ZALO_URL = String(import.meta.env.VITE_ZALO_URL || '').trim() || (HOTLINE_DIGITS ? `https://zalo.me/${HOTLINE_DIGITS}` : '');
+const FACEBOOK_URL = String(import.meta.env.VITE_FACEBOOK_URL || '').trim() || 'https://www.facebook.com/estoria.dn';
+const MESSENGER_URL = String(import.meta.env.VITE_MESSENGER_URL || '').trim() || 'https://m.me/estoria.dn';
+const CONTACT_EMAIL = String(import.meta.env.VITE_CONTACT_EMAIL || '').trim() || 'linhnguyendn2305@gmail.com';
+
 /** Central SEO & business config — single source of truth for public site */
 export const SITE = {
-  name: 'House & Life',
-  brand: 'bdsdanang.site',
-  domain: 'bdsdanang.site',
-  url: 'https://bdsdanang.site',
+  name: BRAND_NAME,
+  brand: SITE_DOMAIN,
+  domain: SITE_DOMAIN,
+  url: SITE_URL,
   locale: 'vi_VN',
   language: 'vi',
-  defaultTitle: 'House & Life | BĐS Đà Nẵng - Nhà Phố, Đất Nền Nam Hòa Xuân, Căn Hộ & Cho Thuê',
+  defaultTitle: `${BRAND_NAME} | BĐS Đà Nẵng - Nhà Phố, Đất Nền Nam Hòa Xuân, Căn Hộ & Cho Thuê`,
   /** Brand motto — Slogan mới */
   tagline: 'Vững tâm an cư - kiến tạo tương lai',
   taglineVi: 'Vững tâm an cư - kiến tạo tương lai',
   defaultDescription:
-    'House & Life — Vững tâm an cư, kiến tạo tương lai. Chuyên mua bán nhà phố, đất nền Nam Hòa Xuân, bán và cho thuê căn hộ tại Đà Nẵng. Thông tin minh bạch, pháp lý chuẩn và giỏ hàng cập nhật liên tục.',
+    `${BRAND_NAME} — Vững tâm an cư, kiến tạo tương lai. Chuyên mua bán nhà phố, đất nền Nam Hòa Xuân, bán và cho thuê căn hộ tại Đà Nẵng. Thông tin minh bạch, pháp lý chuẩn và giỏ hàng cập nhật liên tục.`,
   /** Schema.org RealEstateAgent display name */
-  schemaName: 'House & Life — Bất Động Sản Đà Nẵng',
+  schemaName: `${BRAND_NAME} — Bất Động Sản Đà Nẵng`,
   priceRange: '$$$',
   defaultKeywords: [
     'nhà phố đà nẵng',
@@ -63,33 +93,28 @@ export const BRAND_FOCUS = {
 } as const;
 
 export const CONTACT = {
-  companyName: 'House & Life',
+  companyName: BRAND_NAME,
   representative: 'Linh Nguyễn',
   title: 'Tư vấn BĐS Đà Nẵng',
-  phone: '0905777594',
-  phoneDisplay: '0905 777 594',
-  phoneSecondary: '0947924343',
-  phoneSecondaryDisplay: '0947 92 43 43',
-  phoneTel: '+84905777594',
-  phoneSecondaryTel: '+84947924343',
-  /** Footer & liên hệ theo phân khúc */
+  phone: HOTLINE_DIGITS,
+  phoneDisplay: HOTLINE_DISPLAY,
+  phoneSecondary: HOTLINE_DIGITS,
+  phoneSecondaryDisplay: HOTLINE_DISPLAY,
+  phoneTel: HOTLINE_TEL,
+  phoneSecondaryTel: HOTLINE_TEL,
+  /** Hotline thống nhất toàn hệ thống, cấu hình qua VITE_HOTLINE. */
   hotlines: [
     {
-      display: '0905 777 594',
-      tel: '+84905777594',
-      label: 'Tư vấn Nhà phố & Đất nền Nam Hòa Xuân',
-    },
-    {
-      display: '0947 92 43 43',
-      tel: '+84947924343',
-      label: 'Tư vấn Bán & Cho thuê Căn hộ, Giỏ hàng tiềm năng',
+      display: HOTLINE_DISPLAY,
+      tel: HOTLINE_TEL,
+      label: 'Hotline tư vấn BĐS Đà Nẵng',
     },
   ] as const,
-  email: 'linhnguyendn2305@gmail.com',
-  website: 'https://bdsdanang.site',
-  facebook: 'https://www.facebook.com/estoria.dn',
-  messenger: 'https://m.me/estoria.dn',
-  zalo: 'https://zalo.me/0905777594',
+  email: CONTACT_EMAIL,
+  website: SITE_URL,
+  facebook: FACEBOOK_URL,
+  messenger: MESSENGER_URL,
+  zalo: ZALO_URL,
   address: 'Đà Nẵng, Việt Nam',
   mapEmbed:
     'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2318.936374910494!2d108.22900863522636!3d16.08776098646841!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3142193732fedf65%3A0x9e332e0ce0c2fc5!2zQsSQUyBTdW4gR3JvdXAgxJDDoCBO4bq1bmc!5e1!3m2!1svi!2s!4v1782390629253!5m2!1svi!2s',
@@ -101,15 +126,15 @@ export const CONTACT = {
 export const CONTACT_PAGE = {
   companyName: 'Hằng Lê BĐS Đà Nẵng',
   representative: 'Hằng Lê BĐS Đà Nẵng',
-  phoneDisplay: '0947 92 43 43',
-  phoneTel: '+84947924343',
-  phoneSecondaryDisplay: '0984 755 258',
-  phoneSecondaryTel: '+84984755258',
+  phoneDisplay: HOTLINE_DISPLAY,
+  phoneTel: HOTLINE_TEL,
+  phoneSecondaryDisplay: HOTLINE_DISPLAY,
+  phoneSecondaryTel: HOTLINE_TEL,
   email: 'hanglethi0211@gmail.com',
-  facebook: 'https://www.facebook.com/nhaphohoaxuan.chothuecanho',
-  facebookDisplay: 'facebook.com/nhaphohoaxuan.chothuecanho',
-  messenger: 'https://m.me/nhaphohoaxuan.chothuecanho',
-  zalo: 'https://zalo.me/0947924343',
+  facebook: FACEBOOK_URL,
+  facebookDisplay: 'facebook.com/estoria.dn',
+  messenger: MESSENGER_URL,
+  zalo: ZALO_URL,
   address: 'Cora Tower, Nguyễn Phước Lan, Đà Nẵng',
   mapEmbed:
     'https://www.google.com/maps?q=Cora+Tower,+Nguy%E1%BB%85n+Ph%C6%B0%E1%BB%9Bc+Lan,+%C4%90%C3%A0+N%E1%BA%B5ng&output=embed',
@@ -119,7 +144,7 @@ export const CONTACT_PAGE = {
 export const AUTHOR = {
   slug: 'nguyen-phan-hoang-linh',
   name: 'Linh Nguyễn',
-  title: 'Tư vấn BĐS Đà Nẵng — House & Life',
+  title: `Tư vấn BĐS Đà Nẵng — ${BRAND_NAME}`,
   expertise: [
     'Nhà phố & Đất nền Nam Hòa Xuân',
     'Bán & Cho thuê Căn hộ Đà Nẵng',
@@ -128,7 +153,7 @@ export const AUTHOR = {
     'Thẩm định pháp lý & Định giá tài sản',
   ],
   bio:
-    'Tư vấn bất động sản House & Life tại Đà Nẵng: chuyên sâu nhà phố, đất nền Nam Hòa Xuân, căn hộ bán & cho thuê cùng giỏ hàng tiềm năng Sun Group.',
+    `Tư vấn bất động sản ${BRAND_NAME} tại Đà Nẵng: chuyên sâu nhà phố, đất nền Nam Hòa Xuân, căn hộ bán & cho thuê cùng giỏ hàng tiềm năng Sun Group.`,
   url: `${SITE.url}/tac-gia/nguyen-phan-hoang-linh`,
   image: `${SITE.url}/og-author.jpg`,
 } as const;

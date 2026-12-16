@@ -27,6 +27,9 @@ EVENT_ALIASES = {
     "shortlink_click": "shortlink_click",
     "share_click": "share_click",
     "search": "search",
+    "cta_click": "cta_click",
+    "click_cta": "cta_click",
+    "button_click": "cta_click",
 }
 
 VIEW_EVENT_TYPES = {
@@ -38,6 +41,50 @@ VIEW_EVENT_TYPES = {
 }
 
 CONTACT_EVENT_TYPES = ("call_click", "zalo_click", "messenger_click", "lead_submit", "viewing_book")
+
+PERSONAL_META_KEY_PARTS = (
+    "email",
+    "phone",
+    "full_name",
+    "customer_name",
+    "contact_name",
+    "address",
+    "cccd",
+    "cmnd",
+    "password",
+    "token",
+    "secret",
+)
+
+
+def sanitize_event_metadata(metadata) -> dict | None:
+    if not isinstance(metadata, dict):
+        return None
+
+    def _clean(value):
+        if isinstance(value, dict):
+            cleaned = {}
+            for key, item in value.items():
+                lowered = str(key or "").lower()
+                if any(part in lowered for part in PERSONAL_META_KEY_PARTS):
+                    continue
+                cleaned_item = _clean(item)
+                if cleaned_item is None and item is not None:
+                    continue
+                cleaned[key] = cleaned_item
+            return cleaned
+        if isinstance(value, list):
+            return [_clean(item) for item in value]
+        if isinstance(value, str):
+            stripped = value.strip()
+            if re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", stripped):
+                return None
+            if re.fullmatch(r"(?:\+?84|0)(?:\d[ .-]?){8,10}", stripped):
+                return None
+        return value
+
+    result = _clean(metadata)
+    return result or None
 
 
 def normalize_event_type(raw) -> str:
@@ -70,6 +117,18 @@ def hash_ip(ip_value: str | None, salt: str | None = None) -> str | None:
 def is_view_event(event_type: str | None) -> bool:
     text = str(event_type or "")
     return text in VIEW_EVENT_TYPES or text.endswith("_view")
+
+
+def event_provenance(event: AnalyticsEvent) -> str:
+    """Phân biệt dữ liệu thật và dữ liệu mẫu/seeded (không đoán nếu thiếu dấu hiệu)."""
+    metadata = event.meta if isinstance(event.meta, dict) else {}
+    if metadata.get("seeded") is True or metadata.get("sample") is True:
+        return "sample"
+    if str(event.utm_source or "").strip().lower() == "dev-seed":
+        return "sample"
+    if str(event.session_id or "").startswith("dev-seed"):
+        return "sample"
+    return "real"
 
 
 def source_from_event(event: AnalyticsEvent) -> str:
@@ -171,6 +230,18 @@ def build_event_fields(
         "form_type",
         "campaign",
         "magnet_slug",
+        "landing_page",
+        "landingPage",
+        "destination",
+        "cta_label",
+        "cta_location",
+        "position",
+        "service_key",
+        "utm_content",
+        "content_id",
+        "content_slug",
+        "source_article",
+        "source_service",
     ):
         if key in payload and payload.get(key) not in (None, "") and key not in metadata:
             metadata[key] = payload[key]
@@ -271,7 +342,7 @@ def build_event_fields(
         "utm_medium": _truncate(utm_medium, 128),
         "utm_campaign": _truncate(utm_campaign, 128),
         "device": device,
-        "metadata": metadata or None,
+        "metadata": sanitize_event_metadata(metadata or None),
         "ip_hash": hash_ip(client_ip),
         "session_id": _truncate(session_id, 128),
         "visitor_id": _truncate(visitor_id, 128),
@@ -313,7 +384,7 @@ def record_event(
         utm_medium=utm_medium,
         utm_campaign=utm_campaign,
         device=device,
-        meta=metadata,
+        meta=sanitize_event_metadata(metadata),
         ip_hash=ip_hash,
     )
     db.add(event)

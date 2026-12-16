@@ -193,7 +193,7 @@ def create_user(
         raise_error(400, "Tên, email và password là bắt buộc.")
     raw_phone = str(raw.get("phone") or "").strip()
     if raw_phone and not is_valid_vn_phone(raw_phone):
-        raise_error(400, "Số điện thoại không hợp lệ (VD: 0905 777 594).")
+        raise_error(400, "Số điện thoại không hợp lệ (VD: 0947 92 43 43).")
     ok, message = validate_password_policy(password, email)
     if not ok:
         raise_error(400, message or "Mật khẩu không đạt yêu cầu bảo mật.")
@@ -349,7 +349,7 @@ def update_user(
     if raw.get("phone") is not None:
         raw_phone = str(raw.get("phone") or "").strip()
         if raw_phone and not is_valid_vn_phone(raw_phone):
-            raise_error(400, "Số điện thoại không hợp lệ (VD: 0905 777 594).")
+            raise_error(400, "Số điện thoại không hợp lệ (VD: 0947 92 43 43).")
         target.phone = raw_phone or None
     target.name = next_name
     target.email = next_email

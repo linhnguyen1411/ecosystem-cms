@@ -42,7 +42,7 @@ export default function LeadCaptureForm({
     }
     if (!isValidPhone(phone)) {
       setStatus('error');
-      setMessage('Số điện thoại không hợp lệ (VD: 0905 777 594).');
+      setMessage('Số điện thoại không hợp lệ (VD: 0947 92 43 43).');
       return;
     }
     setStatus('loading');

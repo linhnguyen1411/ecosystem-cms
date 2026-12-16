@@ -1,5 +1,5 @@
 /**
- * SEO property item title formula for bdsdanang.site:
+ * SEO property item title formula (brand/domain comes from siteConfig):
  * [Property Type] + [Project Name/Location] + "Đà Nẵng" + [Highlight]
  *
  * Examples:

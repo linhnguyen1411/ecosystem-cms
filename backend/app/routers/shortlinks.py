@@ -17,16 +17,12 @@ from ..services.analytics import record_event
 from ..services.audit import write_audit
 from ..services.common import iso_or_none, new_id, parse_iso_datetime, slugify_value
 from ..services.properties import sale_status_for
+from ..services.site_config import allowed_redirect_domains, get_site_domain
 from .seo import public_origin
 
 router = APIRouter()
 
-ALLOWED_REDIRECT_DOMAINS = {
-    "bdsdanang.site",
-    "www.bdsdanang.site",
-    "localhost",
-    "127.0.0.1",
-}
+# Domains cấu hình qua SITE_DOMAIN/SITE_URL — không hard-code tên miền.
 
 STOP_WORDS = {
     "tai", "can", "dat", "nha", "the", "and", "cho", "thue", "ban", "gia",
@@ -167,7 +163,13 @@ def _validate_target_url(raw: str | None, origin: str) -> str:
     except ValueError:
         origin_host = ""
     host = (parsed.hostname or "").lower()
-    if host == origin_host or host in ALLOWED_REDIRECT_DOMAINS or host.endswith(".bdsdanang.site"):
+    site_domain = get_site_domain()
+    allowed = allowed_redirect_domains()
+    if (
+        host == origin_host
+        or host in allowed
+        or (site_domain and host.endswith(f".{site_domain}"))
+    ):
         return parsed.geturl()
     raise_error(
         400,

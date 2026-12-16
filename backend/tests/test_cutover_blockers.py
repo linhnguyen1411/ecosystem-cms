@@ -198,3 +198,76 @@ def test_login_ip_limit_and_email_lockout(client, db_session, monkeypatch):
         assert blocked.json()["message"] == rate_limit.LOGIN_IP_MESSAGE
     finally:
         rate_limit.reset_rate_limits()
+
+
+def test_normalize_database_url_drops_prisma_schema_param():
+    from app.database import normalize_database_url
+
+    assert (
+        normalize_database_url("postgresql://u:p@localhost:5432/real_estate_ai?schema=public")
+        == "postgresql+psycopg://u:p@localhost:5432/real_estate_ai"
+    )
+    assert (
+        normalize_database_url("postgresql://u:p@localhost:5432/db?schema=public&sslmode=require")
+        == "postgresql+psycopg://u:p@localhost:5432/db?sslmode=require"
+    )
+    assert normalize_database_url("sqlite://") == "sqlite://"
+
+    from scripts.import_legacy import normalize_database_url as normalize_script_url
+
+    assert (
+        normalize_script_url("postgresql://u:p@localhost:5432/real_estate_ai?schema=public")
+        == "postgresql://u:p@localhost:5432/real_estate_ai"
+    )
+
+
+def test_public_property_dto_maps_base64_images_to_property_image_urls(db_session):
+    from app.models import Property, PropertyImage, utcnow
+    from app.services.properties import public_property_dto
+
+    from .conftest import make_user
+
+    owner = make_user(db_session, email="agentpub@example.com", role="member")
+    now = utcnow()
+    prop = Property(
+        id="p-pub-img",
+        site_key="bds",
+        title="Tin có ảnh base64",
+        slug="tin-co-anh-base64",
+        property_type="dat_nen",
+        transaction_type="ban",
+        price=3,
+        price_unit="ty",
+        status="available",
+        owner_user_id=owner.id,
+        created_by_user_id=owner.id,
+        created_at=now,
+        updated_at=now,
+    )
+    db_session.add(prop)
+    db_session.flush()
+    for idx, (url, order) in enumerate(
+        [
+            ("data:image/png;base64,iVBORw0KGgo=", 0),
+            ("data:image/png;base64,iVBORw0KGgo=", 1),
+        ]
+    ):
+        db_session.add(
+            PropertyImage(
+                id=f"pimg-{idx}",
+                property_id=prop.id,
+                url=url,
+                sort_order=order,
+                is_cover=idx == 0,
+                created_at=now,
+            )
+        )
+    db_session.commit()
+
+    dto = public_property_dto(db_session, prop)
+    assert dto["images"] == "/property-images/p-pub-img/0.jpg"
+    assert dto["gallery_images"] == [
+        "/property-images/p-pub-img/0.jpg",
+        "/property-images/p-pub-img/1.jpg",
+    ]
+    assert "data:image" not in str(dto)

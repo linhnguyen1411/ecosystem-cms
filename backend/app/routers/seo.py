@@ -20,6 +20,7 @@ from ..services.pillars import (
 )
 from ..services.properties import is_public_property, sale_status_for
 from ..services.settings import get_app_settings
+from ..services.site_config import get_brand_name, get_hotline, get_site_url
 from ..services.ssr import (
     SITE,
     _property_image_url,
@@ -126,13 +127,9 @@ PROJECT_SLUGS = [
 
 
 def public_origin(request: Request, db: Session | None = None) -> str:
-    if db is not None:
-        try:
-            site_url = str(get_app_settings(db).get("site_url") or "").strip().rstrip("/")
-            if re.match(r"^https?://", site_url, re.I):
-                return site_url
-        except Exception:
-            pass
+    site_url = get_site_url(db)
+    if re.match(r"^https?://", site_url, re.I):
+        return site_url
     configured = str(get_settings().app_url or "").strip().rstrip("/")
     if re.match(r"^https?://", configured, re.I):
         return configured
@@ -424,7 +421,7 @@ def public_property_share_card(property_slug: str, request: Request, db: Session
     share_slug = str(prop.slug or property_slug)
     share_url = f"{origin}/p/{quote(share_slug, safe='')}"
     hotline = str(
-        settings.get("hotline") or settings.get("phone") or "0905777594"
+        settings.get("hotline") or settings.get("phone") or get_hotline(db)
     ).strip()
     zalo_phone = str(settings.get("zalo_phone") or hotline)
     zalo_digits = re.sub(r"\D", "", zalo_phone)
@@ -435,7 +432,7 @@ def public_property_share_card(property_slug: str, request: Request, db: Session
     price = prop.price
     if price and float(price) > 0:
         price_display = (
-            f"{_format_num(price)} triệu/tháng"
+            f"{_format_num(round(float(price) * 1000, 2))} triệu/tháng"
             if str(prop.transaction_type or "").lower() == "cho thuê"
             else f"{_format_num(price)} tỷ"
         )
@@ -513,23 +510,25 @@ def mini_landing_page(property_slug: str, request: Request, db: Session = Depend
             return RedirectResponse(f"/{quote(str(canonical_prop.slug or ''), safe='')}", status_code=302)
     origin = public_origin(request)
     settings = get_app_settings(db)
-    hotline = str(settings.get("hotline") or settings.get("phone") or "0905777594").strip()
+    hotline = str(settings.get("hotline") or settings.get("phone") or get_hotline(db)).strip()
     share_slug = str(prop.slug or property_slug)
     share_url = f"{origin}/p/{quote(share_slug, safe='')}"
     canonical_url = f"{origin}/{quote(share_slug, safe='')}"
     title = str(prop.title or "")
-    price = _format_num(prop.price) if prop.price else ""
-    price_text = (
-        f"{price} triệu/tháng"
-        if str(prop.transaction_type or "").lower() == "cho thuê"
-        else f"{price} tỷ"
-    ) if price else "Thương lượng"
+    if prop.price and float(prop.price) > 0:
+        price_text = (
+            f"{_format_num(round(float(prop.price) * 1000, 2))} triệu/tháng"
+            if str(prop.transaction_type or "").lower() == "cho thuê"
+            else f"{_format_num(prop.price)} tỷ"
+        )
+    else:
+        price_text = "Thương lượng"
     area_text = f"{_format_num(prop.area_m2)} m²" if prop.area_m2 else ""
     hero = _property_image_url(db, prop, origin, 0)
     html = (
         '<!doctype html><html lang="vi"><head><meta charset="UTF-8" />'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0" />'
-        f"<title>{escape_html(title)} | House &amp; Life</title>"
+        f"<title>{escape_html(title)} | {escape_html(get_brand_name(db))}</title>"
         f'<link rel="canonical" href="{escape_html(canonical_url)}" />'
         '<meta name="robots" content="noindex, follow" />'
         f'<meta property="og:title" content="{escape_html(title)}" />'

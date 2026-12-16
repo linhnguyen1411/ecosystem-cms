@@ -9,13 +9,15 @@ import re
 import urllib.error
 import urllib.request
 
+from .site_config import get_brand_name, get_site_domain
+
 logger = logging.getLogger(__name__)
 
 
 def _send_email(to: str, subject: str, html: str) -> None:
     resend_key = (os.environ.get("RESEND_API_KEY") or "").strip()
     brevo_key = (os.environ.get("BREVO_API_KEY") or "").strip()
-    sender = os.environ.get("EMAIL_FROM") or "House & Life <contact@bdsdanang.site>"
+    sender = os.environ.get("EMAIL_FROM") or f"{get_brand_name()} <contact@{get_site_domain()}>"
 
     if resend_key:
         payload = json.dumps({"from": sender, "to": [to], "subject": subject, "html": html}).encode(
@@ -41,10 +43,10 @@ def _send_email(to: str, subject: str, html: str) -> None:
 
     if brevo_key:
         match = re.search(r"<(.+)>", sender)
-        sender_email = match.group(1) if match else "contact@bdsdanang.site"
+        sender_email = match.group(1) if match else f"contact@{get_site_domain()}"
         payload = json.dumps(
             {
-                "sender": {"name": "House & Life", "email": sender_email},
+                "sender": {"name": get_brand_name(), "email": sender_email},
                 "to": [{"email": to}],
                 "subject": subject,
                 "htmlContent": html,

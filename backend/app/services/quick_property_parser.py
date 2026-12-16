@@ -7,6 +7,8 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 
+from .site_config import get_brand_name, get_hotline, get_site_url
+
 KNOWN_PROJECTS: list[tuple[str, str]] = [
     ("nam hoa xuan", "Nam Hòa Xuân"),
     ("hoa xuan", "Hòa Xuân"),
@@ -32,7 +34,7 @@ KNOWN_STREETS = [
     "Nguyễn Hữu Thọ", "Trần Nam Trung", "Nguyễn Văn Linh", "29 Tháng 3", "29/3",
 ]
 
-SEO_BRAND = " | House & Life Đà Nẵng"
+SEO_BRAND = f" | {get_brand_name()} Đà Nẵng"
 
 
 def remove_vietnamese_accents(value: str) -> str:
@@ -176,7 +178,7 @@ def generate_unique_property_description(data: dict) -> str:
         if legal_status
         else "Quý khách vui lòng liên hệ để được cung cấp thông tin pháp lý chi tiết."
     )
-    phone_text = f" {contact_phone}" if contact_phone else " 0905.777.594"
+    phone_text = f" {contact_phone}" if contact_phone else f" {get_hotline()}"
     direction_text = f", hướng {direction}" if direction else ""
 
     text = (
@@ -186,7 +188,7 @@ def generate_unique_property_description(data: dict) -> str:
         "Vị trí thuận tiện kết nối giao thông, phù hợp nhu cầu an cư hoặc đầu tư dài hạn. "
         f"{legal_sentence} Mức giá chào bán {price_text}{direction_text}.\n\n"
         "Quý khách hàng quan tâm xem thực tế và thương lượng trực tiếp, vui lòng liên hệ "
-        f"House & Life qua Hotline/Zalo{phone_text} để được hỗ trợ thủ tục pháp lý và tư vấn chi tiết."
+        f"{get_brand_name()} qua Hotline/Zalo{phone_text} để được hỗ trợ thủ tục pháp lý và tư vấn chi tiết."
     )
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"[ \t]+\n", "\n", text)
@@ -223,7 +225,7 @@ def generate_property_json_ld(data: dict) -> dict:
         "@type": schema_type,
         "name": title,
         "description": description,
-        "url": f"https://bdsdanang.site/p/{data.get('slug') or ''}",
+        "url": f"{get_site_url()}/p/{data.get('slug') or ''}",
     }
     if price_vnd:
         schema["offers"] = {
@@ -622,7 +624,7 @@ def parse_quick_property_text(raw_text: str) -> dict:
     facts_text = f", {', '.join(facts)}" if facts else ""
     meta_description = _truncate_at_word(
         f"{prop_type} {transaction_type.lower()} tại {location}{facts_text}. "
-        f"Giá {price_text}. Liên hệ House & Life Đà Nẵng để xem thực tế.",
+        f"Giá {price_text}. Liên hệ {get_brand_name()} Đà Nẵng để xem thực tế.",
         160,
     )
 

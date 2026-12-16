@@ -28,7 +28,7 @@ export type IntentTitlePattern = {
   brand?: string;
 };
 
-const DEFAULT_BRAND = 'House & Life';
+const DEFAULT_BRAND = String(import.meta.env.VITE_BRAND_NAME || '').trim() || 'House & Life';
 
 /**
  * Build title from investor-intent patterns.

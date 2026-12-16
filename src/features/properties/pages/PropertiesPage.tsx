@@ -30,6 +30,9 @@ import { extractHashtagsFromText } from '../../../utils/hashtags';
 import { resizeImageFile } from '../../../utils/resizeImageFile';
 import { getEffectiveMarketZones, getEffectiveProjectGroups, normalizeProjectName } from '../../../seo/propertyCatalog';
 import PropertyFormModal from '../components/PropertyFormModal';
+import PropertyPreviewModal from '../components/PropertyPreviewModal';
+import ShareTemplatesModal from '../components/ShareTemplatesModal';
+import { hasUserPermission } from '../../../app/navigation/sidebarConfig';
 import {
   PROPERTY_TYPE_OPTIONS,
   TRANSACTION_TYPE_OPTIONS,
@@ -88,6 +91,8 @@ export default function PropertiesPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
   const [pendingHardDelete, setPendingHardDelete] = useState<Property | null>(null);
+  const [previewPropertyId, setPreviewPropertyId] = useState<string | null>(null);
+  const [shareTemplatesProperty, setShareTemplatesProperty] = useState<Property | null>(null);
   const [newPropertyForm, setNewPropertyForm] = useState(createEmptyPropertyForm);
   const [customProjectMode, setCustomProjectMode] = useState(false);
   const [draggedGalleryIndex, setDraggedGalleryIndex] = useState<number | null>(null);
@@ -292,6 +297,16 @@ export default function PropertiesPage({
     });
     setShowAddPropertyModal(true);
   };
+
+  useEffect(() => {
+    const editId = searchParams.get('edit');
+    if (!editId) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+    void openEditPropertyModal({ id: editId } as Property);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, setSearchParams]);
 
   const closePropertyModal = () => {
     setShowAddPropertyModal(false);
@@ -700,6 +715,8 @@ export default function PropertiesPage({
           onToggleSold={handleTogglePropertySold}
           onHide={handleSoftDeleteProperty}
           onRestore={handleRestoreProperty}
+          onPreview={prop => setPreviewPropertyId(prop.id)}
+          onShareTemplates={prop => setShareTemplatesProperty(prop)}
           onOpenAiContent={onOpenAiContent}
           canManageProperty={canManageProperty}
           onHardDelete={handleHardDeleteProperty}
@@ -767,6 +784,19 @@ export default function PropertiesPage({
           }}
         />
       )}
+
+      <PropertyPreviewModal
+        propertyId={previewPropertyId}
+        onClose={() => setPreviewPropertyId(null)}
+      />
+
+      <ShareTemplatesModal
+        propertyId={shareTemplatesProperty?.id || null}
+        propertyTitle={shareTemplatesProperty?.title}
+        canReview={hasUserPermission(currentUser, 'property.distribute')}
+        onClose={() => setShareTemplatesProperty(null)}
+        onNotify={onNotify}
+      />
 
       {pendingHardDelete && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">

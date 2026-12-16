@@ -20,8 +20,9 @@ def error_response(status_code: int, message: str, code: str | None = None, **ex
     return JSONResponse(status_code=status_code, content=body)
 
 
-def raise_error(status_code: int, message: str, code: str | None = None):
+def raise_error(status_code: int, message: str, code: str | None = None, **extra):
     detail: dict = {"message": message}
     if code:
         detail["code"] = code
+    detail.update(extra)
     raise HTTPException(status_code=status_code, detail=detail)

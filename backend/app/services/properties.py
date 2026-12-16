@@ -22,6 +22,7 @@ from .sales import (
     enforce_update_quota,
 )
 from .settings import get_app_settings
+from .site_config import get_brand_name
 from .spam import apply_spam_flags
 
 NEW_STATUSES = {
@@ -277,7 +278,25 @@ def to_public_property_dto(dto: dict) -> dict:
 
 
 def public_property_dto(db: Session, prop: Property) -> dict:
-    return to_public_property_dto(serialize_property(db, prop))
+    result = to_public_property_dto(serialize_property(db, prop))
+    primary = ""
+    gallery: list[str] = []
+    for index, raw in enumerate(_image_urls(db, prop)):
+        text = str(raw or "").strip()
+        if not text:
+            continue
+        if text.startswith("data:"):
+            public_url = f"/property-images/{prop.id}/{index}.jpg"
+            gallery.append(public_url)
+            if not primary:
+                primary = public_url
+        elif text.startswith(("http://", "https://", "/")):
+            gallery.append(text)
+            if not primary:
+                primary = text
+    result["images"] = primary
+    result["gallery_images"] = gallery
+    return result
 
 
 def get_price_history(db: Session, property_id: str) -> list[dict]:
@@ -511,7 +530,7 @@ def create_property(db: Session, ctx, body: dict) -> dict:
         selling_points=list(body.get("selling_points") or []) if isinstance(body.get("selling_points"), list) else ([body.get("selling_points")] if body.get("selling_points") else []),
         contact_phone=body.get("contact_phone"),
         is_featured=bool(body.get("is_featured")),
-        seo_title=body.get("seo_title") or f"{title} | House & Life",
+        seo_title=body.get("seo_title") or f"{title} | {get_brand_name(db)}",
         meta_description=body.get("meta_description") or f"{title} tại Đà Nẵng.",
         published_at=now if status_value == "available" else None,
         approved_at=now if status_value == "available" else None,

@@ -1,0 +1,22 @@
+# Template redirect tên miền cũ -> tên miền mới, giữ nguyên path + query.
+# CHỈ áp dụng sau khi người dùng duyệt riêng kế hoạch đổi tên miền và DNS/TLS đã sẵn sàng.
+# Không đổi đồng thời nếu chưa có redirect map được duyệt.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name <OLD_DOMAIN> www.<OLD_DOMAIN>;
+    return 301 https://<NEW_DOMAIN>$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name <OLD_DOMAIN> www.<OLD_DOMAIN>;
+
+    ssl_certificate <OLD_CERT_FULLCHAIN_PATH>;
+    ssl_certificate_key <OLD_CERT_KEY_PATH>;
+
+    # Path-level 301 (bài cũ, slug cũ, tin cũ) do FastAPI xử lý sau khi request tới tên miền mới.
+    return 301 https://<NEW_DOMAIN>$request_uri;
+}

@@ -481,7 +481,7 @@ export default function InvestorLeadsPanel({ onLeadsChanged }: { onLeadsChanged?
     }
     const digits = phone.replace(/\D+/g, '');
     if (phone && !/^0\d{8,10}$/.test(digits.startsWith('84') && digits.length >= 10 ? `0${digits.slice(2)}` : digits)) {
-      setMessage('Số điện thoại không hợp lệ (VD: 0905 777 594).');
+      setMessage('Số điện thoại không hợp lệ (VD: 0947 92 43 43).');
       return;
     }
     setSavingEdit(true);

@@ -9,14 +9,26 @@ from ..database import get_db
 from ..deps import AuthContext, get_current_auth
 from ..models import AdSlot, AffiliateLink, AffiliateProduct, utcnow
 from ..responses import raise_error, success
-from ..services.analytics import record_event
+from ..services.affiliate_meta import (
+    delete_link_meta,
+    get_all_link_meta,
+    get_link_meta,
+    normalize_meta_payload,
+    public_meta_fields,
+    save_link_meta,
+    validate_revenue_evidence,
+)
+from ..services.analytics import detect_device, record_event
 from ..services.audit import write_audit
 from ..services.common import iso_or_none, new_id, slugify_value
+from ..services.services_registry import known_service_keys, normalize_service_key
 
 router = APIRouter()
 
 
 def _serialize_product(row: AffiliateProduct) -> dict:
+    meta = row.meta if isinstance(row.meta, dict) else {}
+    flat = public_meta_fields(meta)
     return {
         "id": row.id,
         "name": row.name,
@@ -24,12 +36,23 @@ def _serialize_product(row: AffiliateProduct) -> dict:
         "url": row.url,
         "status": row.status,
         "metadata": row.meta,
+        "service_key": flat["service_key"],
+        "commission_note": flat["commission_note"],
+        "revenue_note": flat["revenue_note"],
+        "revenue_recorded": flat["revenue_recorded"],
+        "revenue_evidence_present": flat["revenue_evidence_present"],
+        "seeded": bool(meta.get("seeded")),
         "created_at": iso_or_none(row.created_at),
         "updated_at": iso_or_none(row.updated_at),
     }
 
 
-def _serialize_link(row: AffiliateLink, product: AffiliateProduct | None = None) -> dict:
+def _serialize_link(
+    row: AffiliateLink,
+    product: AffiliateProduct | None = None,
+    meta: dict | None = None,
+) -> dict:
+    link_meta = meta if meta is not None else {}
     dto = {
         "id": row.id,
         "product_id": row.product_id,
@@ -39,8 +62,15 @@ def _serialize_link(row: AffiliateLink, product: AffiliateProduct | None = None)
         "status": row.status,
         "created_at": iso_or_none(row.created_at),
     }
+    dto.update(public_meta_fields(link_meta))
     if product:
-        dto["product"] = {"id": product.id, "name": product.name, "provider": product.provider}
+        product_meta = product.meta if isinstance(product.meta, dict) else {}
+        dto["product"] = {
+            "id": product.id,
+            "name": product.name,
+            "provider": product.provider,
+            "service_key": public_meta_fields(product_meta)["service_key"],
+        }
     return dto
 
 
@@ -83,6 +113,11 @@ def create_product(
     name = str(body.get("name") or "").strip()
     if not name:
         raise_error(400, "Vui lòng nhập tên sản phẩm affiliate.")
+    raw_meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    product_meta = normalize_meta_payload(body, raw_meta)
+    product_meta = validate_revenue_evidence(product_meta)
+    if product_meta.get("service_key"):
+        product_meta["service_key"] = normalize_service_key(product_meta["service_key"])
     now = utcnow()
     row = AffiliateProduct(
         id=new_id("ap"),
@@ -90,7 +125,7 @@ def create_product(
         provider=str(body.get("provider") or "").strip() or None,
         url=str(body.get("url") or "").strip() or None,
         status=str(body.get("status") or "active"),
-        meta=body.get("metadata") if isinstance(body.get("metadata"), dict) else None,
+        meta=product_meta or None,
         created_at=now,
         updated_at=now,
     )
@@ -119,8 +154,15 @@ def update_product(
         if field in body:
             value = str(body[field] or "").strip() or None
             setattr(row, field, value if field != "status" else (value or "active"))
+    raw_meta = row.meta if isinstance(row.meta, dict) else {}
+    merged_meta = dict(raw_meta)
     if "metadata" in body:
-        row.meta = body["metadata"] if isinstance(body["metadata"], dict) else None
+        merged_meta = dict(body["metadata"]) if isinstance(body["metadata"], dict) else {}
+    merged_meta = normalize_meta_payload(body, merged_meta)
+    merged_meta = validate_revenue_evidence(merged_meta)
+    if merged_meta.get("service_key"):
+        merged_meta["service_key"] = normalize_service_key(merged_meta["service_key"])
+    row.meta = merged_meta or None
     row.updated_at = utcnow()
     write_audit(
         db,
@@ -163,7 +205,13 @@ def list_affiliate_links(
     ctx.require_scope("settings.system")
     rows = db.query(AffiliateLink).order_by(AffiliateLink.created_at.desc()).all()
     products = {p.id: p for p in db.query(AffiliateProduct).all()}
-    return success([_serialize_link(row, products.get(row.product_id)) for row in rows])
+    meta_map = get_all_link_meta(db)
+    return success(
+        [
+            _serialize_link(row, products.get(row.product_id), meta_map.get(row.id) or {})
+            for row in rows
+        ]
+    )
 
 
 @router.post("/api/affiliate/links")
@@ -192,6 +240,10 @@ def create_affiliate_link(
         slug = f"{slug}-{suffix}"
     if db.query(AffiliateLink).filter(AffiliateLink.slug == slug).first():
         raise_error(409, "Mã link affiliate đã tồn tại.")
+    link_meta = normalize_meta_payload(body, {})
+    if link_meta.get("service_key") and link_meta["service_key"] not in known_service_keys(db):
+        raise_error(400, "Dịch vụ của link affiliate không tồn tại.")
+    link_meta = validate_revenue_evidence(link_meta)
     row = AffiliateLink(
         id=new_id("al"),
         product_id=product.id if product else None,
@@ -202,10 +254,24 @@ def create_affiliate_link(
         created_at=utcnow(),
     )
     db.add(row)
-    write_audit(db, ctx.user.id, "create", "affiliate_link", row.id, after={"slug": row.slug})
+    db.flush()
+    if link_meta:
+        save_link_meta(db, row.id, link_meta)
+    write_audit(
+        db,
+        ctx.user.id,
+        "create",
+        "affiliate_link",
+        row.id,
+        after={
+            "slug": row.slug,
+            "service_key": link_meta.get("service_key") or "",
+            "position": link_meta.get("position") or "",
+        },
+    )
     db.commit()
     db.refresh(row)
-    return success(_serialize_link(row, product))
+    return success(_serialize_link(row, product, link_meta))
 
 
 @router.put("/api/affiliate/links/{link_id}")
@@ -246,6 +312,12 @@ def update_affiliate_link(
         row.context_key = str(body.get("context_key", body.get("contextKey")) or "").strip() or None
     if "status" in body:
         row.status = str(body.get("status") or "active").strip() or "active"
+    existing_meta = get_link_meta(db, row.id)
+    merged_meta = normalize_meta_payload(body, existing_meta)
+    if merged_meta.get("service_key") and merged_meta["service_key"] not in known_service_keys(db):
+        raise_error(400, "Dịch vụ của link affiliate không tồn tại.")
+    merged_meta = validate_revenue_evidence(merged_meta)
+    save_link_meta(db, row.id, merged_meta)
     write_audit(
         db,
         ctx.user.id,
@@ -253,7 +325,13 @@ def update_affiliate_link(
         "affiliate_link",
         row.id,
         before=before,
-        after={"slug": row.slug, "status": row.status, "target_url": row.target_url},
+        after={
+            "slug": row.slug,
+            "status": row.status,
+            "target_url": row.target_url,
+            "service_key": merged_meta.get("service_key") or "",
+            "position": merged_meta.get("position") or "",
+        },
     )
     db.commit()
     db.refresh(row)
@@ -262,7 +340,7 @@ def update_affiliate_link(
         if row.product_id
         else None
     )
-    return success(_serialize_link(row, product))
+    return success(_serialize_link(row, product, merged_meta))
 
 
 @router.delete("/api/affiliate/links/{link_id}")
@@ -276,6 +354,7 @@ def delete_affiliate_link(
     if not row:
         raise_error(404, "Không tìm thấy link affiliate.")
     write_audit(db, ctx.user.id, "delete", "affiliate_link", row.id, before={"slug": row.slug})
+    delete_link_meta(db, row.id)
     db.delete(row)
     db.commit()
     return success(message="Đã xóa link affiliate.")
@@ -381,7 +460,13 @@ def public_affiliate_links(
     if context_key:
         rows = [row for row in rows if row.context_key in (context_key, None, "")]
     products = {p.id: p for p in db.query(AffiliateProduct).all()}
-    return success([_serialize_link(row, products.get(row.product_id)) for row in rows])
+    meta_map = get_all_link_meta(db)
+    return success(
+        [
+            _serialize_link(row, products.get(row.product_id), meta_map.get(row.id) or {})
+            for row in rows
+        ]
+    )
 
 
 @router.get("/api/public/ad-slots")
@@ -406,15 +491,31 @@ def redirect_affiliate(slug: str, request: Request, db: Session = Depends(get_db
     if not link or link.status != "active":
         raise_error(404, "Liên kết affiliate không tồn tại hoặc đã tắt.")
     client_ip = request.client.host if request.client else None
+    link_meta = get_link_meta(db, link.id)
+    service_key = link_meta.get("service_key") or "bds"
+    metadata = {
+        "slug": link.slug,
+        "product_id": link.product_id,
+        "context_key": link.context_key,
+        "service_key": service_key,
+    }
+    for key in ("position", "landing_page", "source_article", "content_slug"):
+        value = link_meta.get(key) or request.query_params.get(key)
+        if value:
+            metadata[key] = value
     record_event(
         db,
         "affiliate_click",
+        site_key=service_key,
         entity_type="affiliate_link",
         entity_id=link.id,
         page_path=f"/a/{link.slug}",
         referrer=request.headers.get("referer"),
-        device=None,
-        metadata={"slug": link.slug, "product_id": link.product_id, "context_key": link.context_key},
+        utm_source=request.query_params.get("utm_source"),
+        utm_medium=request.query_params.get("utm_medium"),
+        utm_campaign=request.query_params.get("utm_campaign"),
+        device=detect_device(request.headers.get("user-agent")),
+        metadata=metadata,
         ip_hash=_hash_ip(client_ip),
     )
     db.commit()

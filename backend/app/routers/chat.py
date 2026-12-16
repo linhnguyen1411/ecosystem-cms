@@ -49,14 +49,15 @@ from ..services.chat_helpers import (
 from ..services.properties import is_public_property
 from ..services.rag_knowledge import retrieve_rag_knowledge
 from ..services.settings import get_app_settings
+from ..services.site_config import get_site_branding, get_hotline
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-_GREETING_WELCOME = (
-    "Dạ em chào anh/chị ạ! Em là Lily, chuyên viên tư vấn BĐS House & Life Đà Nẵng."
-)
+def _greeting_welcome() -> str:
+    brand = get_site_branding()["site_name"]
+    return f"Dạ em chào anh/chị ạ! Em là Lily, chuyên viên tư vấn BĐS {brand} Đà Nẵng."
 
 
 def _public_properties(db: Session) -> list[dict]:
@@ -234,13 +235,13 @@ def public_chat_send(
                 prices = [float(prop.get("price") or 0) or 99 for prop in candidate_pool]
                 max_prices = [float(prop.get("price") or 0) or 0 for prop in candidate_pool]
                 sample_text = (
-                    " Hiện giỏ hàng House & Life bên em đang có sẵn các sản phẩm đất nền Nam Hòa Xuân, "
+                    f" Hiện giỏ hàng {get_site_branding()['site_name']} bên em đang có sẵn các sản phẩm đất nền Nam Hòa Xuân, "
                     "nhà phố trung tâm, căn hộ cao cấp "
                     f"(từ {min(prices):.1f} tỷ đến {max(max_prices):.0f} tỷ)."
                 )
             greeting_response = "\n\n".join(
                 [
-                    f"{_GREETING_WELCOME}{sample_text}",
+                    f"{_greeting_welcome()}{sample_text}",
                     "Anh/chị đang tìm sản phẩm để ở, kinh doanh hay đầu tư tích sản, và ngân sách dự kiến "
                     "khoảng bao nhiêu để em lọc ngay căn đẹp nhất gửi mình nhé ạ?",
                 ]
@@ -260,7 +261,7 @@ def public_chat_send(
             return success(weather_response)
 
         if is_negotiation:
-            public_contacts = _env_value("PUBLIC_CONTACTS") or "0905 777 594"
+            public_contacts = _env_value("PUBLIC_CONTACTS") or get_hotline(db)
             if recently_mentioned:
                 negotiation_response = (
                     f"Dạ về mức giá của căn **{recently_mentioned.get('title')}**, giá niêm yết hiện là "
@@ -272,7 +273,7 @@ def public_chat_send(
                 )
             else:
                 negotiation_response = (
-                    "Dạ về việc thương lượng giá, House & Life luôn làm việc trực tiếp với chủ nhà để có "
+                    f"Dạ về việc thương lượng giá, {get_site_branding()['site_name']} luôn làm việc trực tiếp với chủ nhà để có "
                     "giá ưu đãi nhất cho khách. Anh/chị đang quan tâm căn nào và thiện chí ở mức giá bao "
                     "nhiêu, nhắn em số điện thoại để em liên hệ chủ báo lại ngay nhé ạ!\n\n"
                     f"📞 Hotline hỗ trợ 24/7: {public_contacts}"
@@ -286,7 +287,7 @@ def public_chat_send(
             try:
                 knowledge_prompt = "\n".join(
                     [
-                        "Bạn là Lily, trợ lý AI tư vấn chính thức của hệ sinh thái bdsdanang.site (House & Life Đà Nẵng).",
+                        f"Bạn là Lily, trợ lý AI tư vấn chính thức của hệ sinh thái {get_site_branding()['site_domain']} ({get_site_branding()['site_name']} Đà Nẵng).",
                         "Bạn đang hỗ trợ một khách hàng hoặc thành viên trên cổng thông tin trực tuyến.",
                         "Nhiệm vụ: Trả lời câu hỏi của người dùng một cách chính xác, thân thiện, lịch sự và hướng dẫn từng bước (nếu hỏi cách làm).",
                         "NGUYÊN TẮC:",
@@ -327,7 +328,7 @@ def public_chat_send(
                     top_chunk = rag_knowledge["chunks"][0]
                     knowledge_response = "\n".join(
                         [
-                            f"Dạ em Lily gửi anh/chị thông tin từ hướng dẫn của bdsdanang.site ({top_chunk['section_title']}):",
+                            f"Dạ em Lily gửi anh/chị thông tin từ hướng dẫn của {get_site_branding()['site_domain']} ({top_chunk['section_title']}):",
                             "",
                             str(top_chunk["content"])[:1000],
                             "",
@@ -391,7 +392,7 @@ def public_chat_send(
         )
         system_prompt = "\n".join(
             [
-                "Bạn là Lily, chuyên viên tư vấn đầu tư bất động sản xuất sắc, thân thiện và nhiệt tình của House & Life Đà Nẵng (bdsdanang.site).",
+                f"Bạn là Lily, chuyên viên tư vấn đầu tư bất động sản xuất sắc, thân thiện và nhiệt tình của {get_site_branding()['site_name']} Đà Nẵng ({get_site_branding()['site_domain']}).",
                 "MỤC TIÊU CỐT LÕI: Tự động phân tích nhu cầu của khách hàng (ngân sách, khu vực, loại hình nhà/đất/căn hộ, mục đích ở hay đầu tư) và CHỦ ĐỘNG TÌM KIẾM, ĐỀ XUẤT các sản phẩm bất động sản phù hợp nhất từ giỏ hàng được cung cấp.",
                 "NGUYÊN TẮC TƯ VẤN:",
                 "1. Luôn dùng giọng điệu thân thiện, chu đáo, xưng \"em\" và gọi \"anh/chị\". Bắt đầu tự nhiên, ví dụ: \"Dạ chào anh/chị ạ...\", \"Dạ với tầm tài chính / khu vực này, bên em đang có căn rất đẹp...\"",
@@ -524,7 +525,7 @@ def ai_chat(
         message=message_text,
     )
     system_prompt = (
-        "Bạn là trợ lý AI nội bộ của House & Life (bdsdanang.site). "
+        f"Bạn là trợ lý AI nội bộ của {get_site_branding()['site_name']} ({get_site_branding()['site_domain']}). "
         "Trả lời bằng tiếng Việt ngắn gọn, chính xác, chỉ dựa trên RAG_KNOWLEDGE và dữ liệu được cung cấp; "
         "không tự bịa giá, pháp lý, vị trí hoặc cam kết giao dịch."
     )

@@ -5,10 +5,12 @@ import {
   ChevronRight,
   Copy,
   Edit,
+  Eye,
   Image as ImageIcon,
   LayoutGrid,
   List,
   MapPin,
+  Megaphone,
   RefreshCw,
   Sparkles,
   Trash2,
@@ -39,6 +41,8 @@ interface AdminPropertyDirectoryProps {
   onToggleSold: (prop: Property) => void;
   onHide: (prop: Property) => void;
   onRestore: (prop: Property) => void;
+  onPreview?: (prop: Property) => void;
+  onShareTemplates?: (prop: Property) => void;
   onOpenAiContent?: (prop: Property) => void;
   canManageProperty: (prop: Property) => boolean;
   onHardDelete?: (prop: Property) => void;
@@ -98,6 +102,8 @@ function PropertyActions({
   onToggleSold,
   onHide,
   onRestore,
+  onPreview,
+  onShareTemplates,
   onOpenAiContent,
   onHardDelete,
   canHardDelete,
@@ -112,6 +118,8 @@ function PropertyActions({
   onToggleSold: (prop: Property) => void;
   onHide: (prop: Property) => void;
   onRestore: (prop: Property) => void;
+  onPreview?: (prop: Property) => void;
+  onShareTemplates?: (prop: Property) => void;
   onOpenAiContent?: (prop: Property) => void;
   onHardDelete?: (prop: Property) => void;
   canHardDelete?: (prop: Property) => boolean;
@@ -152,6 +160,28 @@ function PropertyActions({
             />
           </label>
         </>
+      )}
+      {onPreview && (
+        <button
+          type="button"
+          onClick={() => onPreview(prop)}
+          title="Xem trước như khách"
+          className={`${btn} bg-slate-950 border-slate-800 hover:border-sky-500/40 hover:text-sky-300`}
+        >
+          <Eye className="w-3.5 h-3.5" />
+          {!compact && <span className="hidden sm:inline">Xem trước</span>}
+        </button>
+      )}
+      {onShareTemplates && (
+        <button
+          type="button"
+          onClick={() => onShareTemplates(prop)}
+          title="Mẫu nội dung Fanpage/Group"
+          className={`${btn} bg-slate-950 border-slate-800 hover:border-amber-500/40 hover:text-amber-300`}
+        >
+          <Megaphone className="w-3.5 h-3.5" />
+          {!compact && <span className="hidden sm:inline">Mẫu Fanpage</span>}
+        </button>
       )}
       <button
         type="button"
@@ -234,6 +264,8 @@ export default function AdminPropertyDirectory({
   onToggleSold,
   onHide,
   onRestore,
+  onPreview,
+  onShareTemplates,
   onOpenAiContent,
   canManageProperty,
   onHardDelete,
@@ -371,6 +403,8 @@ export default function AdminPropertyDirectory({
                         onToggleSold={onToggleSold}
                         onHide={onHide}
                         onRestore={onRestore}
+                        onPreview={onPreview}
+                        onShareTemplates={onShareTemplates}
                         onOpenAiContent={onOpenAiContent}
                         onHardDelete={onHardDelete}
                         canHardDelete={canHardDelete}
@@ -491,6 +525,8 @@ export default function AdminPropertyDirectory({
                           onToggleSold={onToggleSold}
                           onHide={onHide}
                           onRestore={onRestore}
+                          onPreview={onPreview}
+                          onShareTemplates={onShareTemplates}
                           onOpenAiContent={onOpenAiContent}
                           onHardDelete={onHardDelete}
                           canHardDelete={canHardDelete}
@@ -719,6 +755,8 @@ export default function AdminPropertyDirectory({
                     onToggleSold={onToggleSold}
                     onHide={onHide}
                     onRestore={onRestore}
+                    onPreview={onPreview}
+                    onShareTemplates={onShareTemplates}
                     onOpenAiContent={onOpenAiContent}
                     onHardDelete={onHardDelete}
                     canHardDelete={canHardDelete}

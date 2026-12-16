@@ -1,11 +1,8 @@
 import React, { Suspense } from 'react';
-import { Link } from 'react-router-dom';
-import { Menu, RefreshCw, Sun, Moon, Zap } from 'lucide-react';
+import { Menu, RefreshCw, Sun, Moon } from 'lucide-react';
 import { SITE } from '../../seo/siteConfig';
 import type { AuthUser, AppSettings } from '../../types';
 import { useTheme } from '../theme/ThemeContext';
-import { isUserSuperAdmin } from '../navigation/sidebarConfig';
-import { buildQuickPostPath } from '../../features/properties/postEntry';
 
 const NotificationBell = React.lazy(() => import('../../components/admin/NotificationBell'));
 
@@ -52,22 +49,13 @@ export default function AdminHeader({
         />
         <div className="min-w-0">
           <h1 className="admin-header-title truncate text-sm sm:text-lg font-bold bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
-            Real Estate AI Marketing Agent CMS
+            {SITE.name} CMS
           </h1>
           <p className="hidden sm:block text-xs text-slate-500 font-mono">MVP Production Framework v1.0 • Connected • Việt Nam</p>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-4">
-        <Link
-          to={buildQuickPostPath(isUserSuperAdmin(currentUser) ? 'admin' : 'member')}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-rose-600 px-2.5 text-xs font-bold text-white shadow-sm shadow-rose-950/40 transition-colors hover:bg-rose-500 sm:px-3"
-          title="Đăng tin bất động sản"
-        >
-          <Zap className="h-4 w-4" />
-          <span className="hidden sm:inline">Đăng tin</span>
-        </Link>
-
         <button
           type="button"
           onClick={onOpenProfile}

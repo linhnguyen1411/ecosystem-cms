@@ -263,6 +263,16 @@ def public_agent_by_slug(slug: str, db: Session = Depends(get_db)):
 def track_view(request: Request, body: dict = Body(default={}), db: Session = Depends(get_db)):
     property_id = str(body.get("propertyId") or body.get("property_id") or body.get("id") or "").strip()
     slug = str(body.get("slug") or "").strip().lower()
+    tracking_type = str(body.get("type") or "").strip().lower()
+    if tracking_type == "site" or (not property_id and not slug):
+        record_event(
+            db,
+            "page_view",
+            page_path=str(body.get("page_path") or body.get("pagePath") or "/")[:255],
+            referrer=request.headers.get("referer"),
+        )
+        db.commit()
+        return success({"tracked": True})
     prop = None
     if property_id:
         prop = db.query(Property).filter(Property.id == property_id).first()
