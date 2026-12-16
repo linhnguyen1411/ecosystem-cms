@@ -25,6 +25,12 @@ const STATUSES = [
   { value: 'paused', label: 'Tạm dừng' },
 ];
 
+const APPROVALS = [
+  { value: 'pending', label: 'Chờ duyệt' },
+  { value: 'approved', label: 'Đã duyệt chính xác từng chữ' },
+  { value: 'rejected', label: 'Từ chối' },
+];
+
 const TYPES = [
   { value: 'article', label: 'Bài viết' },
   { value: 'utility', label: 'Tiện ích' },
@@ -61,6 +67,7 @@ function text(value: unknown): string {
 
 type Draft = {
   status: string;
+  approval_status: string;
   distribution_source: string;
   metrics: Record<string, string>;
   metrics_source: string;
@@ -74,7 +81,8 @@ function draftFromItem(item: ContentPlanItem): Draft {
     metrics[field.key] = String(item.metrics?.[field.key] ?? 0);
   });
   return {
-    status: item.status || 'planned',
+    status: item.status || 'draft',
+    approval_status: item.approval_status || 'pending',
     distribution_source: item.distribution_source || '',
     metrics,
     metrics_source: item.metrics_source || 'not_connected',
@@ -151,6 +159,7 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
       }
       const updated = await patchContentPlanItem(item.id, {
         status: draft.status,
+        approval_status: draft.approval_status,
         distribution_source: draft.distribution_source,
         metrics,
         metrics_source: draft.metrics_source || 'manual',
@@ -175,7 +184,7 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
             <CalendarCheck className="h-5 w-5 text-rose-400" /> Kế hoạch nội dung thử nghiệm 14 ngày
           </h2>
           <p className="text-xs text-slate-400">
-            Ghi kế hoạch, trạng thái đăng, nguồn phân phối, lượt xem, click, affiliate, lead/đơn và quyết định giữ/sửa/dừng.
+            Kế hoạch dạng nháp/chờ duyệt chính xác từng chữ; chỉ đánh dấu đã đăng sau khi duyệt. Link đích BĐS gắn UTM để đo theo bài/dịch vụ.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -249,6 +258,17 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
                             >
                               {STATUSES.find(s => s.value === item.status)?.label || item.status}
                             </span>
+                            <span
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                (item.approval_status || 'pending') === 'approved'
+                                  ? 'bg-emerald-500/15 text-emerald-300'
+                                  : (item.approval_status || 'pending') === 'rejected'
+                                    ? 'bg-rose-500/15 text-rose-300'
+                                    : 'bg-amber-500/15 text-amber-300'
+                              }`}
+                            >
+                              {APPROVALS.find(a => a.value === (item.approval_status || 'pending'))?.label || item.approval_status}
+                            </span>
                             <span className="rounded-md border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-300">
                               {DECISIONS.find(d => d.value === item.decision)?.label || item.decision}
                             </span>
@@ -297,6 +317,20 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
                                 className={smallInputClass}
                               >
                                 {STATUSES.map(option => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="space-y-1 md:col-span-2">
+                              <label className="text-[11px] font-semibold text-slate-400">Duyệt nội dung</label>
+                              <select
+                                value={draft.approval_status}
+                                onChange={e => setDraft({ ...draft, approval_status: e.target.value })}
+                                className={smallInputClass}
+                              >
+                                {APPROVALS.map(option => (
                                   <option key={option.value} value={option.value}>
                                     {option.label}
                                   </option>

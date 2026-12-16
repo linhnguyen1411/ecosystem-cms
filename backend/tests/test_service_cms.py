@@ -6,7 +6,7 @@ from copy import deepcopy
 
 from app.models import AffiliateLink, AffiliateProduct, AnalyticsEvent, AuditLog, SiteProduct
 from app.services.analytics import record_event
-from app.services.satellite_content import validate_article, validated_articles
+from app.services.satellite_content import render_article, validate_article, validated_articles
 
 from .conftest import auth_headers, make_user
 
@@ -413,16 +413,31 @@ def test_content_plan_14_days(client, db_session, admin_headers):
         by_service.setdefault(item["service_key"], []).append(item)
         assert item["scheduled_date"]
         assert item["decision"] == "pending"
+        assert item["status"] in ("draft", "planned")
+        assert item["approval_status"] == "pending"
+        assert f"utm_source={item['service_key']}" in item["target_bds_url"]
+        assert "utm_medium=content_plan" in item["target_bds_url"]
+        assert f"utm_content={item['id']}" in item["target_bds_url"]
     assert len(by_service["bds"]) >= 4
     assert len(by_service["varena"]) >= 2
     assert len(by_service["iqkids"]) >= 2
     assert len(by_service["farm"]) >= 2
     assert data["summary"]["total"] == 12
+    assert data["summary"]["pending_approval"] == 12
+
+    unapproved = client.patch(
+        "/api/service-cms/content-plan/items/cp-01",
+        json={"status": "published", "metrics_source": "real"},
+        headers=admin_headers,
+    )
+    assert unapproved.status_code == 400
+    assert "duyệt chính xác từng chữ" in unapproved.text
 
     patched = client.patch(
         "/api/service-cms/content-plan/items/cp-01",
         json={
             "status": "published",
+            "approval_status": "approved",
             "distribution_source": "SEO + Facebook Page BĐS",
             "metrics": {"views": 10, "clicks": 2, "affiliate_clicks": 0, "leads": 1, "orders": 0},
             "metrics_source": "real",
@@ -434,6 +449,7 @@ def test_content_plan_14_days(client, db_session, admin_headers):
     assert patched.status_code == 200, patched.text
     item = next(i for i in patched.json()["data"]["items"] if i["id"] == "cp-01")
     assert item["status"] == "published"
+    assert item["approval_status"] == "approved"
     assert item["metrics"]["leads"] == 1
     assert item["decision"] == "keep"
 
@@ -487,25 +503,22 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
     for item in rdata["articles"]:
         assert 1 <= len(item["bds_links"]) <= 3
         assert item["internal_links"]
+        assert item["approval_status"] == "pending"
+        assert item["public_visible"] is False
+        assert "noindex" in item["robots"]
+        assert item["sitemap"] is False
         for link in item["bds_links"]:
             assert "utm_source=" in link["href"] and "utm_medium=satellite" in link["href"]
             assert "utm_content=" in link["href"]
 
+    # Bài nháp/chờ duyệt không được tự xuất bản công khai hay vào sitemap.
     listed = client.get("/api/public/satellite/articles")
     assert listed.status_code == 200, listed.text
-    assert len(listed.json()["data"]) == 3
+    assert listed.json()["data"] == []
     only_varena = client.get("/api/public/satellite/articles?service_key=varena")
-    assert [a["slug"] for a in only_varena.json()["data"]] == ["san-cau-long-quanh-nam-hoa-xuan-nguoi-moi"]
-
+    assert only_varena.json()["data"] == []
     detail = client.get("/api/public/satellite/articles/iqkids/chon-khu-dan-cu-gan-truong-cho-phu-huynh")
-    assert detail.status_code == 200, detail.text
-    article = detail.json()["data"]
-    assert article["canonical_url"].startswith("/bai-viet/")
-    assert article["domain_configured"] is False
-    assert article["links_summary"]["bds_editorial"] == 2
-    assert article["robots"] == "index,follow"
-    assert article["sources"]
-    assert all(link["link_type"] == "editorial_contextual" for link in article["bds_links"])
+    assert detail.status_code == 404
     assert client.get("/api/public/satellite/articles/iqkids/khong-ton-tai").status_code == 404
     assert client.get("/api/public/satellite/articles/bds/x").status_code == 404
 
@@ -515,7 +528,7 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
     assert robots.status_code == 200
     assert "User-agent: *" in robots.text
 
-    # Cấu hình miền dịch vụ + miền BĐS -> canonical/sitemap/link dùng đúng miền cấu hình.
+    # Cấu hình miền dịch vụ + miền BĐS -> sitemap rỗng vì chưa bài nào được duyệt.
     assert client.put(
         "/api/service-cms/services/iqkids",
         json={"domain": "iqkids.example.com"},
@@ -526,18 +539,36 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
         json={"domain": "bds.example.com"},
         headers=admin_headers,
     ).status_code == 200
-    detail2 = client.get("/api/public/satellite/articles/iqkids/chon-khu-dan-cu-gan-truong-cho-phu-huynh").json()["data"]
-    assert detail2["canonical_url"] == "https://iqkids.example.com/bai-viet/chon-khu-dan-cu-gan-truong-cho-phu-huynh"
-    assert all(link["href"].startswith("https://bds.example.com/") for link in detail2["bds_links"])
-    assert 'href="https://bds.example.com/nam-hoa-xuan?utm_source=iqkids' in detail2["body_html"]
     sitemap = client.get("/api/public/satellite/iqkids/sitemap.xml")
     assert sitemap.status_code == 200
-    assert "https://iqkids.example.com/bai-viet/chon-khu-dan-cu-gan-truong-cho-phu-huynh" in sitemap.text
+    assert "<url>" not in sitemap.text
     assert "iqkids.example.com/sitemap.xml" in client.get("/api/public/satellite/iqkids/robots.txt").text
 
-    # Validator chặn link spam/thiếu UTM/ẩn link và bài mỏng.
+    # Bản đã duyệt mới được render công khai với canonical/link theo miền cấu hình.
     base = deepcopy(validated_articles()["articles"][0])
     assert validate_article(base) == []
+    approved = deepcopy(base)
+    approved["approval_status"] = "approved"
+    approved["robots"] = "index,follow"
+    approved["sitemap"] = True
+    assert validate_article(approved) == []
+    rendered = render_article(
+        approved,
+        {"domain": "iqkids.example.com"},
+        bds_base="https://bds.example.com",
+    )
+    assert rendered["canonical_url"] == f"https://iqkids.example.com{approved['canonical_path']}"
+    assert all(link["href"].startswith("https://bds.example.com/") for link in rendered["bds_links"])
+    assert 'href="https://bds.example.com/' in rendered["body_html"]
+    assert rendered["links_summary"]["bds_editorial"] == len(approved["bds_links"])
+    public_draft = deepcopy(base)
+    public_draft["robots"] = "index,follow"
+    public_draft["sitemap"] = True
+    assert any("noindex" in err for err in validate_article(public_draft))
+    approved_noindex = deepcopy(approved)
+    approved_noindex["robots"] = "noindex,nofollow"
+    approved_noindex["sitemap"] = False
+    assert any("index,follow" in err for err in validate_article(approved_noindex))
     assert validate_article({k: v for k, v in base.items() if k != "author"})
     no_utm = deepcopy(base)
     no_utm["bds_links"][0]["href"] = "/nam-hoa-xuan"

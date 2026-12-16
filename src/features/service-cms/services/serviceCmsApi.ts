@@ -181,6 +181,8 @@ export type ContentPlanItem = {
   distribution_source: string;
   target_bds_url: string;
   status: string;
+  approval_status: string;
+  approval_note?: string;
   metrics: { views: number; clicks: number; affiliate_clicks: number; leads: number; orders: number };
   metrics_source: string;
   decision: string;
@@ -219,6 +221,9 @@ export type SatelliteReport = {
     author: string;
     published_at: string;
     updated_at: string;
+    approval_status: string;
+    approval_note: string;
+    public_visible: boolean;
     robots: string;
     sitemap: boolean;
     internal_links: Array<{ href: string; anchor: string }>;
@@ -305,6 +310,8 @@ export function patchContentPlanItem(
     distribution_source: string;
     target_bds_url: string;
     status: string;
+    approval_status: string;
+    approval_note: string;
     metrics: Record<string, number>;
     metrics_source: string;
     decision: string;

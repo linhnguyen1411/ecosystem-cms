@@ -18,6 +18,8 @@ from .services_registry import get_service
 
 SATELLITE_DIR = Path(__file__).resolve().parents[3] / "content" / "satellite"
 SATELLITE_SERVICES = ("varena", "iqkids", "farm")
+APPROVAL_STATUSES = {"pending", "approved", "rejected"}
+APPROVAL_NOTE_DEFAULT = "Nháp chờ duyệt chính xác từng chữ; chưa xuất bản."
 ALLOWED_BDS_PATHS = (
     "/tien-ich/tinh-lai-vay",
     "/tien-ich/tinh-chi-phi-sang-ten",
@@ -116,6 +118,9 @@ def validate_article(article: dict, *, others: list[dict] | None = None) -> list
     slug = str(article.get("slug") or "").strip()
     if not SLUG_PATTERN.match(slug):
         errors.append("slug không hợp lệ.")
+    approval_status = str(article.get("approval_status") or "pending").strip().lower()
+    if approval_status not in APPROVAL_STATUSES:
+        errors.append("approval_status phải là pending, approved hoặc rejected.")
     for field in ("title", "meta_title", "meta_description", "excerpt", "author", "body_html", "canonical_path"):
         if not str(article.get(field) or "").strip():
             errors.append(f"Thiếu trường {field}.")
@@ -132,10 +137,17 @@ def validate_article(article: dict, *, others: list[dict] | None = None) -> list
         if slug and not canonical.rstrip("/").endswith(f"/{slug}"):
             errors.append("canonical_path phải kết thúc bằng slug bài viết.")
     robots = str(article.get("robots") or "").lower()
-    if "index" not in robots or "follow" not in robots:
-        errors.append("robots phải cho phép index,follow.")
-    if article.get("sitemap") is not True:
-        errors.append("sitemap phải là true.")
+    robot_tokens = {part.strip() for part in robots.split(",") if part.strip()}
+    if approval_status == "approved":
+        if "index" not in robot_tokens or "follow" not in robot_tokens:
+            errors.append("Bài đã duyệt phải có robots index,follow.")
+        if article.get("sitemap") is not True:
+            errors.append("Bài đã duyệt phải có sitemap=true.")
+    else:
+        if "noindex" not in robot_tokens:
+            errors.append("Bài nháp/chưa duyệt phải để robots noindex,nofollow.")
+        if article.get("sitemap") is True:
+            errors.append("Bài nháp/chưa duyệt không được đưa vào sitemap (sitemap=false).")
     published = _parse_date(article.get("published_at"))
     updated = _parse_date(article.get("updated_at"))
     if not published or not updated:
@@ -320,6 +332,14 @@ def validated_articles() -> dict:
     return {"articles": valid, "report": report, "errors": entries}
 
 
+def _is_approved(article: dict) -> bool:
+    return str(article.get("approval_status") or "pending").strip().lower() == "approved"
+
+
+def _approved_articles() -> list[dict]:
+    return [a for a in validated_articles()["articles"] if _is_approved(a)]
+
+
 def _service_or_404(db: Session, service_key: str) -> dict:
     service = get_service(db, service_key)
     if not service or service["key"] not in SATELLITE_SERVICES:
@@ -387,7 +407,7 @@ def render_article(article: dict, service: dict, *, bds_base: str = "") -> dict:
 
 
 def list_public_articles(db: Session, service_key: str | None = None) -> list[dict]:
-    result = validated_articles()["articles"]
+    result = _approved_articles()
     output: list[dict] = []
     for article in result:
         key = str(article.get("service_key") or "")
@@ -419,7 +439,7 @@ def list_public_articles(db: Session, service_key: str | None = None) -> list[di
 
 def get_public_article(db: Session, service_key: str, slug: str) -> dict:
     service = _service_or_404(db, service_key)
-    articles = validated_articles()["articles"]
+    articles = _approved_articles()
     article = next(
         (a for a in articles if a.get("service_key") == service_key and a.get("slug") == slug),
         None,
@@ -447,7 +467,7 @@ def sitemap_xml(db: Session, service_key: str) -> str:
     if not base:
         raise_error(400, "Chưa cấu hình tên miền cho dịch vụ này; chưa thể tạo sitemap tuyệt đối.")
     articles = [
-        a for a in validated_articles()["articles"]
+        a for a in _approved_articles()
         if a.get("service_key") == service_key and a.get("sitemap") is True
     ]
     urls = []

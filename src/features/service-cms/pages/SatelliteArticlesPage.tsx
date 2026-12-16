@@ -96,6 +96,15 @@ export default function SatelliteArticlesPage({ onNotify }: { onNotify: Notify }
                       <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                         <CheckCircle2 className="h-3 w-3" /> Hợp lệ
                       </span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                          article.approval_status === 'approved'
+                            ? 'bg-emerald-500/15 text-emerald-300'
+                            : 'bg-amber-500/15 text-amber-300'
+                        }`}
+                      >
+                        {article.approval_status === 'approved' ? 'Đã duyệt (công khai)' : 'Nháp chờ duyệt'}
+                      </span>
                       <span className="rounded-md border border-slate-700 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
                         {article.robots}
                       </span>
@@ -105,11 +114,17 @@ export default function SatelliteArticlesPage({ onNotify }: { onNotify: Notify }
                     </div>
                     <h3 className="mt-1 text-sm font-bold text-white">{article.title}</h3>
                     <p className="text-[11px] text-slate-500">
-                      Tác giả: {article.author} · Đăng {article.published_at} · Cập nhật {article.updated_at} · Canonical:{' '}
+                      Tác giả: {article.author} · Ngày dự kiến {article.published_at} · Cập nhật {article.updated_at} · Canonical:{' '}
                       <span className="font-mono">{article.canonical_path}</span>
                     </p>
                   </div>
                 </div>
+
+                {article.approval_note && (
+                  <p className="rounded-md border border-amber-500/20 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-200/90">
+                    {article.approval_note}
+                  </p>
+                )}
 
                 <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                   <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-2.5">

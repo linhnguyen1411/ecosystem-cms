@@ -8,8 +8,10 @@
   "author": "Biên tập IQ Kids",
   "published_at": "2026-12-16",
   "updated_at": "2026-12-16",
-  "robots": "index,follow",
-  "sitemap": true,
+  "approval_status": "pending",
+  "approval_note": "Nháp chờ duyệt chính xác từng chữ; chưa xuất bản.",
+  "robots": "noindex,nofollow",
+  "sitemap": false,
   "sources": [
     "Kinh nghiệm biên tập IQ Kids tổng hợp từ câu hỏi của phụ huynh; không nêu số liệu chưa kiểm chứng."
   ],

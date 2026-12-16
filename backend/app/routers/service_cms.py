@@ -294,8 +294,11 @@ def satellite_articles_report(
                     "author": a.get("author"),
                     "published_at": a.get("published_at"),
                     "updated_at": a.get("updated_at"),
+                    "approval_status": a.get("approval_status") or "pending",
+                    "approval_note": a.get("approval_note") or "",
                     "robots": a.get("robots"),
                     "sitemap": a.get("sitemap"),
+                    "public_visible": str(a.get("approval_status") or "pending") == "approved",
                     "internal_links": a.get("internal_links") or [],
                     "bds_links": a.get("bds_links") or [],
                     "affiliate_links": a.get("affiliate_links") or [],
@@ -355,6 +358,8 @@ def content_plan_item_patch(
         "distribution_source",
         "target_bds_url",
         "status",
+        "approval_status",
+        "approval_note",
         "metrics",
         "metrics_source",
         "decision",
@@ -370,7 +375,7 @@ def content_plan_item_patch(
         "content_plan",
         item_id,
         before=None,
-        after={"status": updates.get("status"), "decision": updates.get("decision")},
+        after={"status": updates.get("status"), "approval_status": updates.get("approval_status"), "decision": updates.get("decision")},
     )
     db.commit()
     return success({**plan, "summary": plan_summary(plan)})

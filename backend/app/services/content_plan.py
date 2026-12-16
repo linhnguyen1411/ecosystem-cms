@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import date, timedelta
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from sqlalchemy.orm import Session
 
@@ -16,6 +17,8 @@ PLAN_KEY = "service_content_plan_v1"
 ALLOWED_SERVICES = set(SERVICE_KEYS) | {"all"}
 ALLOWED_TYPES = {"article", "utility", "game", "product_page", "waitlist", "tool"}
 ALLOWED_STATUSES = {"planned", "draft", "published", "paused"}
+ALLOWED_APPROVAL_STATUSES = {"pending", "approved", "rejected"}
+APPROVAL_NOTE = "Nháp/chờ duyệt chính xác từng chữ; chỉ đánh dấu đã đăng sau khi được duyệt."
 ALLOWED_DECISIONS = {"pending", "keep", "fix", "stop"}
 METRIC_FIELDS = ("views", "clicks", "affiliate_clicks", "leads", "orders")
 
@@ -34,7 +37,8 @@ DEFAULT_ITEMS = [
         "channel": "seo",
         "distribution_source": "SEO + Facebook Page BĐS",
         "target_bds_url": "/nam-hoa-xuan",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -49,7 +53,8 @@ DEFAULT_ITEMS = [
         "channel": "facebook",
         "distribution_source": "Facebook nhóm cầu lông Đà Nẵng",
         "target_bds_url": "/tien-ich/tinh-chi-phi-sang-ten",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -64,7 +69,8 @@ DEFAULT_ITEMS = [
         "channel": "facebook",
         "distribution_source": "Facebook phụ huynh + Zalo nhóm lớp",
         "target_bds_url": "/nam-hoa-xuan",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -79,7 +85,8 @@ DEFAULT_ITEMS = [
         "channel": "seo",
         "distribution_source": "SEO + tiện ích trang BĐS",
         "target_bds_url": "/tien-ich/tinh-chi-phi-sang-ten",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -94,7 +101,8 @@ DEFAULT_ITEMS = [
         "channel": "facebook",
         "distribution_source": "Facebook Page Nông Sản Xanh",
         "target_bds_url": "/tien-ich/tinh-chi-phi-sang-ten",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -109,7 +117,8 @@ DEFAULT_ITEMS = [
         "channel": "seo",
         "distribution_source": "SEO + công cụ tính lãi vay",
         "target_bds_url": "/tien-ich/tinh-lai-vay",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -124,7 +133,8 @@ DEFAULT_ITEMS = [
         "channel": "seo",
         "distribution_source": "SEO V-Arena + Facebook",
         "target_bds_url": "/nam-hoa-xuan",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -139,7 +149,8 @@ DEFAULT_ITEMS = [
         "channel": "seo",
         "distribution_source": "SEO IQ Kids + Zalo phụ huynh",
         "target_bds_url": "/nam-hoa-xuan",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -154,7 +165,8 @@ DEFAULT_ITEMS = [
         "channel": "facebook",
         "distribution_source": "Facebook Page BĐS + SEO",
         "target_bds_url": "/nam-hoa-xuan/dat-nen",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -169,7 +181,8 @@ DEFAULT_ITEMS = [
         "channel": "seo",
         "distribution_source": "SEO Nông Sản Xanh + Facebook",
         "target_bds_url": "/tien-ich/tinh-chi-phi-sang-ten",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -184,7 +197,8 @@ DEFAULT_ITEMS = [
         "channel": "facebook",
         "distribution_source": "Facebook Page BĐS + Zalo sale",
         "target_bds_url": "/nam-hoa-xuan/nha-pho",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
@@ -199,13 +213,32 @@ DEFAULT_ITEMS = [
         "channel": "seo",
         "distribution_source": "SEO V-Arena + nhóm cộng đồng",
         "target_bds_url": "/nam-hoa-xuan",
-        "status": "planned",
+        "status": "draft",
+        "approval_status": "pending",
         "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
         "metrics_source": "not_connected",
         "decision": "pending",
         "decision_note": "",
     },
 ]
+
+
+def _tag_target_url(url: str, *, service_key: str, item_id: str) -> str:
+    if not url:
+        return ""
+    parsed = urlparse(url)
+    query = parse_qs(parsed.query)
+    if query.get("utm_source"):
+        return url
+    params = {
+        "utm_source": service_key or "cms",
+        "utm_medium": "content_plan",
+        "utm_campaign": "content_14d",
+        "utm_content": item_id,
+    }
+    extra = urlencode(params)
+    separator = "&" if parsed.query else "?"
+    return f"{url}{separator}{extra}"
 
 
 def _default_item(item: dict) -> dict:
@@ -216,6 +249,13 @@ def _default_item(item: dict) -> dict:
     copy.setdefault("metrics_source", "not_connected")
     copy.setdefault("decision", "pending")
     copy.setdefault("decision_note", "")
+    copy.setdefault("approval_status", "pending")
+    copy.setdefault("approval_note", APPROVAL_NOTE)
+    copy["target_bds_url"] = _tag_target_url(
+        str(copy.get("target_bds_url") or ""),
+        service_key=str(copy.get("service_key") or ""),
+        item_id=str(copy.get("id") or "cp-00"),
+    )
     return copy
 
 
@@ -274,9 +314,14 @@ def _normalize_item(raw: dict, index: int) -> dict:
     content_type = str(raw.get("content_type") or "article").strip().lower()
     if content_type not in ALLOWED_TYPES:
         raise_error(400, "Loại nội dung không hợp lệ.")
-    status = str(raw.get("status") or "planned").strip().lower()
+    status = str(raw.get("status") or "draft").strip().lower()
     if status not in ALLOWED_STATUSES:
         raise_error(400, "Trạng thái đăng không hợp lệ.")
+    approval_status = str(raw.get("approval_status") or "pending").strip().lower()
+    if approval_status not in ALLOWED_APPROVAL_STATUSES:
+        raise_error(400, "Trạng thái duyệt nội dung không hợp lệ.")
+    if status == "published" and approval_status != "approved":
+        raise_error(400, "Chỉ được đánh dấu đã đăng sau khi duyệt chính xác từng chữ (approval_status=approved).")
     decision = str(raw.get("decision") or "pending").strip().lower()
     if decision not in ALLOWED_DECISIONS:
         raise_error(400, "Quyết định giữ/sửa/dừng không hợp lệ.")
@@ -291,6 +336,8 @@ def _normalize_item(raw: dict, index: int) -> dict:
         "distribution_source": str(raw.get("distribution_source") or "").strip()[:200],
         "target_bds_url": _validate_url(raw.get("target_bds_url")),
         "status": status,
+        "approval_status": approval_status,
+        "approval_note": str(raw.get("approval_note") or "").strip()[:300],
         "metrics": _validate_metrics(raw.get("metrics")),
         "metrics_source": str(raw.get("metrics_source") or "manual").strip()[:32],
         "decision": decision,
@@ -390,6 +437,8 @@ def update_content_plan_item(db: Session, item_id: str, updates: dict) -> dict:
         "distribution_source",
         "target_bds_url",
         "status",
+        "approval_status",
+        "approval_note",
         "metrics",
         "metrics_source",
         "decision",
@@ -421,5 +470,7 @@ def plan_summary(plan: dict, service_key: str | None = None) -> dict:
         "source": plan.get("source"),
         "total": len(items),
         "published": sum(1 for item in items if item.get("status") == "published"),
+        "pending_approval": sum(1 for item in items if item.get("approval_status", "pending") == "pending"),
+        "approved": sum(1 for item in items if item.get("approval_status") == "approved"),
         "with_decision": sum(1 for item in items if item.get("decision") != "pending"),
     }
