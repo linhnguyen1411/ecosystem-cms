@@ -1,10 +1,9 @@
-import hashlib
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
-from ..config import get_settings
 from ..database import get_db
 from ..deps import AuthContext, get_current_auth
 from ..models import AdSlot, AffiliateLink, AffiliateProduct, utcnow
@@ -18,7 +17,7 @@ from ..services.affiliate_meta import (
     save_link_meta,
     validate_revenue_evidence,
 )
-from ..services.analytics import detect_device, record_event
+from ..services.analytics import build_event_fields, record_event
 from ..services.audit import write_audit
 from ..services.common import iso_or_none, new_id, slugify_value
 from ..services.services_registry import known_service_keys, normalize_service_key
@@ -85,12 +84,6 @@ def _serialize_ad_slot(row: AdSlot) -> dict:
         "created_at": iso_or_none(row.created_at),
         "updated_at": iso_or_none(row.updated_at),
     }
-
-
-def _hash_ip(ip: str | None) -> str | None:
-    if not ip:
-        return None
-    return hashlib.sha256(f"{get_settings().ip_hash_salt}:{ip}".encode("utf-8")).hexdigest()
 
 
 @router.get("/api/affiliate/products")
@@ -503,20 +496,31 @@ def redirect_affiliate(slug: str, request: Request, db: Session = Depends(get_db
         value = link_meta.get(key) or request.query_params.get(key)
         if value:
             metadata[key] = value
-    record_event(
-        db,
-        "affiliate_click",
-        site_key=service_key,
-        entity_type="affiliate_link",
-        entity_id=link.id,
-        page_path=f"/a/{link.slug}",
-        referrer=request.headers.get("referer"),
-        utm_source=request.query_params.get("utm_source"),
-        utm_medium=request.query_params.get("utm_medium"),
-        utm_campaign=request.query_params.get("utm_campaign"),
-        device=detect_device(request.headers.get("user-agent")),
-        metadata=metadata,
-        ip_hash=_hash_ip(client_ip),
+    referer = request.headers.get("referer")
+    if not metadata.get("landing_page"):
+        if metadata.get("landing_page") or request.query_params.get("landing_page"):
+            metadata["landing_page"] = request.query_params.get("landing_page")
+        elif referer:
+            try:
+                parsed_path = urlparse(referer).path
+            except ValueError:
+                parsed_path = ""
+            if parsed_path:
+                metadata["landing_page"] = parsed_path
+    fields = build_event_fields(
+        {
+            "event_type": "affiliate_click",
+            "site_key": service_key,
+            "page_path": f"/a/{link.slug}",
+            "metadata": metadata,
+        },
+        user_agent=request.headers.get("user-agent"),
+        referrer_header=referer,
+        client_ip=client_ip,
+        query_params=request.query_params,
     )
+    fields["entity_type"] = "affiliate_link"
+    fields["entity_id"] = link.id
+    record_event(db, fields.pop("event_type"), **fields)
     db.commit()
     return RedirectResponse(url=link.target_url, status_code=302)

@@ -87,8 +87,12 @@ def _bump(bucket: dict, event: AnalyticsEvent) -> None:
         bucket["leads"] += 1
     elif event.event_type == "call_click":
         bucket["call_clicks"] += 1
+        bucket["cta_clicks"] += 1
     elif event.event_type == "zalo_click":
         bucket["zalo_clicks"] += 1
+        bucket["cta_clicks"] += 1
+    elif event.event_type == "messenger_click":
+        bucket["cta_clicks"] += 1
 
 
 def _finalize(bucket: dict, *, visitors: int | None = None) -> dict:
@@ -520,7 +524,7 @@ def build_dashboard(
         utility_ref = _utility_ref(event)
         if utility_ref:
             _bump(by_utility[utility_ref], event)
-        if event.event_type == "cta_click":
+        if event.event_type in ("cta_click", "call_click", "zalo_click", "messenger_click"):
             _bump(by_cta[_cta_ref(event)], event)
 
     totals_payload = _finalize(totals, visitors=len(visitors))

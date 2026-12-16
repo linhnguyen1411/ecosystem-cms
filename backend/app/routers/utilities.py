@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import AuthContext, get_current_auth
 from ..responses import raise_error, success
-from ..services.analytics import record_event
+from ..services.analytics import build_event_fields, record_event
 from ..services.audit import write_audit
 from ..services.common import iso_or_none
 from ..services.settings import get_app_settings
@@ -55,21 +55,28 @@ def calculate_utility_route(
     metadata_inputs = result.get("inputs")
     if canonical_key in OCCULT_TOOL_KEYS:
         metadata_inputs = {"redacted": True}
-    record_event(
-        db,
-        "utility_use",
-        entity_type="utility",
-        entity_id=canonical_key,
-        page_path=str(body.get("page_path") or f"/tien-ich/{TOOL_SLUGS.get(canonical_key, canonical_key)}"),
-        referrer=request.headers.get("referer"),
-        session_id=body.get("session_id"),
-        visitor_id=body.get("visitor_id"),
-        metadata={
+    fields = build_event_fields(
+        {
+            "event_type": "utility_use",
             "tool_key": canonical_key,
-            "formula_version": result.get("formula_version"),
-            "inputs": metadata_inputs,
+            "utility_key": canonical_key,
+            "page_path": str(body.get("page_path") or f"/tien-ich/{TOOL_SLUGS.get(canonical_key, canonical_key)}"),
+            "session_id": body.get("session_id"),
+            "visitor_id": body.get("visitor_id"),
+            "metadata": {
+                "tool_key": canonical_key,
+                "formula_version": result.get("formula_version"),
+                "inputs": metadata_inputs,
+            },
         },
+        user_agent=request.headers.get("user-agent"),
+        referrer_header=request.headers.get("referer"),
+        client_ip=request.client.host if request.client else None,
+        query_params=request.query_params,
     )
+    fields["entity_type"] = "utility"
+    fields["entity_id"] = canonical_key
+    record_event(db, fields.pop("event_type"), **fields)
     db.commit()
     return success(result)
 

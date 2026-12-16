@@ -41,6 +41,7 @@ const InvestorDashboardPage = React.lazy(() => import('./pages/InvestorDashboard
 const AgentProfilePage = React.lazy(() => import('./pages/AgentProfilePage.tsx'));
 const AgentsDirectoryPage = React.lazy(() => import('./pages/AgentsDirectoryPage.tsx'));
 import ErrorBoundary from './components/common/ErrorBoundary.tsx';
+import PublicViewTracker from './components/PublicViewTracker.tsx';
 const AdminApp = React.lazy(() => import('./App.tsx'));
 
 function AdminRoute() {
@@ -175,6 +176,7 @@ createRoot(document.getElementById('root')!).render(
     <Router>
       <HelmetProvider>
         <LeadGenProvider>
+        <PublicViewTracker />
         <Routes>
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/login" element={<AdminRoute />} />

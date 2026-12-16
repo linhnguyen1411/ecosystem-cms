@@ -6,9 +6,9 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import AnalyticsEvent, Company, LeadEvent, Property, User, utcnow
+from ..models import Company, LeadEvent, Property, User, utcnow
 from ..responses import raise_error, success
-from ..services.analytics import normalize_event_type, record_event
+from ..services.analytics import build_event_fields, normalize_event_type, record_event
 from ..services.auth_service import public_slug_for, resolve_agent_tier
 from ..services.common import iso_or_none, new_id, slugify_agent_profile, slugify_value
 from ..services.leads import BUDGET_RANGES, process_lead_capture
@@ -30,6 +30,24 @@ def _public_properties(db: Session) -> list[Property]:
         .all()
     )
     return [prop for prop in rows if is_public_property(prop)]
+
+
+def _client_ip(request: Request) -> str | None:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip() or None
+    return request.client.host if request.client else None
+
+
+def _request_event_fields(request: Request, body: dict | None, base: dict | None = None) -> dict:
+    return build_event_fields(
+        body if isinstance(body, dict) else {},
+        user_agent=request.headers.get("user-agent"),
+        referrer_header=request.headers.get("referer"),
+        client_ip=_client_ip(request),
+        query_params=request.query_params,
+        base=base,
+    )
 
 
 def _matches_slug(prop: Property, slug: str) -> bool:
@@ -261,16 +279,24 @@ def public_agent_by_slug(slug: str, db: Session = Depends(get_db)):
 
 @router.post("/api/public/track-view")
 def track_view(request: Request, body: dict = Body(default={}), db: Session = Depends(get_db)):
+    body = body if isinstance(body, dict) else {}
     property_id = str(body.get("propertyId") or body.get("property_id") or body.get("id") or "").strip()
     slug = str(body.get("slug") or "").strip().lower()
     tracking_type = str(body.get("type") or "").strip().lower()
     if tracking_type == "site" or (not property_id and not slug):
-        record_event(
-            db,
-            "page_view",
-            page_path=str(body.get("page_path") or body.get("pagePath") or "/")[:255],
-            referrer=request.headers.get("referer"),
+        fields = _request_event_fields(
+            request,
+            body,
+            base={
+                "event_type": "page_view",
+                "site_key": str(body.get("site_key") or "bds"),
+                "page_path": str(body.get("page_path") or body.get("pagePath") or "/")[:1024],
+            },
         )
+        metadata = dict(fields.get("metadata") or {})
+        metadata.setdefault("content_type", "site")
+        fields["metadata"] = metadata
+        record_event(db, fields.pop("event_type"), **fields)
         db.commit()
         return success({"tracked": True})
     prop = None
@@ -283,22 +309,34 @@ def track_view(request: Request, body: dict = Body(default={}), db: Session = De
         raise_error(404, "Không tìm thấy bất động sản")
     now = utcnow()
     prop.view_count = (prop.view_count or 0) + 1
-    metadata = dict(prop.meta or {})
-    metadata["last_public_view_at"] = iso_or_none(now)
-    prop.meta = metadata
-    db.add(
-        AnalyticsEvent(
-            occurred_at=now,
-            site_key="bds",
-            event_type="property_view",
-            entity_type="property",
-            entity_id=prop.id,
-            page_path=str(body.get("page_path") or f"/{prop.slug}"),
-            referrer=request.headers.get("referer"),
-        )
+    metadata_prop = dict(prop.meta or {})
+    metadata_prop["last_public_view_at"] = iso_or_none(now)
+    prop.meta = metadata_prop
+    fields = _request_event_fields(
+        request,
+        body,
+        base={
+            "event_type": "property_view",
+            "site_key": str(body.get("site_key") or "bds"),
+            "property_id": prop.id,
+            "page_path": str(body.get("page_path") or body.get("pagePath") or f"/{prop.slug}")[:1024],
+        },
     )
+    fields["entity_type"] = "property"
+    fields["entity_id"] = prop.id
+    record_event(db, fields.pop("event_type"), **fields)
     db.commit()
-    return success({"propertyId": prop.id, "view_count": prop.view_count})
+    return success(
+        {
+            "propertyId": prop.id,
+            "view_count": prop.view_count,
+            "property": {
+                "id": prop.id,
+                "public_view_count": prop.view_count,
+                "last_public_view_at": metadata_prop.get("last_public_view_at"),
+            },
+        }
+    )
 
 
 def _budget_range(raw: str | None) -> str | None:
@@ -412,28 +450,10 @@ def public_lead_event(request: Request, body: dict = Body(default={}), db: Sessi
         mapped = normalize_event_type(raw_event_type)
         if mapped == "utility_use" and event_data.get("tool_action") == "view":
             mapped = "utility_view"
-        entity_type = None
-        entity_id = None
-        property_id = event_data.get("property_id") or event_data.get("propertyId") or body.get("property_id")
-        article_id = event_data.get("article_id") or event_data.get("articleId") or body.get("article_id")
-        tool_id = event_data.get("tool_id") or event_data.get("utility_key") or event_data.get("tool_key")
-        if property_id:
-            entity_type, entity_id = "property", str(property_id)
-        elif article_id:
-            entity_type, entity_id = "article", str(article_id)
-        elif tool_id:
-            entity_type, entity_id = "utility", str(tool_id)
-        referrer = request.headers.get("referer")
-        record_event(
-            db,
-            mapped,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            page_path=body.get("page_path"),
-            referrer=referrer,
-            metadata=dict(event_data) if event_data else None,
-            session_id=body.get("session_id"),
-        )
+        payload = {**body, **(event_data or {})}
+        fields = _request_event_fields(request, payload)
+        fields["event_type"] = mapped
+        record_event(db, fields.pop("event_type"), **fields)
     db.commit()
     db.refresh(event)
     return success(

@@ -62,7 +62,7 @@ import { collectSiteSeoKeywords, getPropertySeoKeywordsFromContent } from './uti
 import { LISTING_CATALOG_ROOT } from './features/listings';
 import { findPillarForProperty } from './seo/pillarClusters';
 import SocialProof from './components/leadGen/SocialProof';
-import { trackMessengerClick, trackPhoneClick, trackZaloClick } from './leadGen/analytics';
+import { getTrackingContext, trackCtaClick, trackMessengerClick, trackPhoneClick, trackZaloClick } from './leadGen/analytics';
 import { getPropertyGalleryUrls, getPropertyThumbnailSrcSet, getPropertyThumbnailUrl } from './utils/propertyImage';
 import PublicHeader from './components/layout/PublicHeader';
 import PublicSiteFooter from './components/layout/PublicSiteFooter';
@@ -597,10 +597,26 @@ export default function ListingsPage({
       setDetailViewCount(optimisticCount);
     }
 
+    const tracking = getTrackingContext();
     fetch('/api/public/track-view', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'property', propertyId: property.id })
+      keepalive: true,
+      body: JSON.stringify({
+        type: 'property',
+        propertyId: property.id,
+        page_path: typeof window !== 'undefined' ? window.location.pathname : `/${property.slug || ''}`,
+        session_id: tracking.session_id,
+        utm_source: tracking.utm_source,
+        utm_medium: tracking.utm_medium,
+        utm_campaign: tracking.utm_campaign,
+        utm_content: tracking.utm_content,
+        referrer: tracking.referrer,
+        metadata: {
+          property_id: property.id,
+          landing_page: tracking.landing_page,
+        },
+      })
     })
       .then(async (response) => {
         const text = await response.text();
@@ -739,17 +755,6 @@ export default function ListingsPage({
       return () => window.clearTimeout(timer);
     }
   }, [chatLoading, chatOpen, scrollToBottom]);
-
-  React.useEffect(() => {
-    const trackingKey = 'real_estate_site_view_tracked';
-    if (sessionStorage.getItem(trackingKey)) return;
-    sessionStorage.setItem(trackingKey, '1');
-    fetch('/api/public/track-view', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'site' })
-    }).catch(() => undefined);
-  }, []);
 
   React.useEffect(() => {
     setLightboxOpen(false);
@@ -2017,6 +2022,7 @@ export default function ListingsPage({
 
                 <a
                   href="#property-lead-form"
+                  onClick={() => trackCtaClick('Đăng ký nhận bảng hàng', 'property_sidebar', '#property-lead-form')}
                   className="btn-cta mt-4 block w-full py-3 text-center text-sm"
                 >
                   Đăng ký nhận bảng hàng
