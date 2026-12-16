@@ -30,6 +30,15 @@ EVENT_ALIASES = {
     "cta_click": "cta_click",
     "click_cta": "cta_click",
     "button_click": "cta_click",
+    "house_click": "house_click",
+    "house_lead_submit": "house_lead_submit",
+    "house_lead": "house_lead_submit",
+    "life_registration": "life_registration",
+    "life_register": "life_registration",
+    "game_play": "game_play",
+    "game_start": "game_play",
+    "game_duration": "game_duration",
+    "game_exit": "game_duration",
 }
 
 VIEW_EVENT_TYPES = {
@@ -171,6 +180,7 @@ def event_provenance(event: AnalyticsEvent) -> str:
         "session_id",
         "smoke",
         "test",
+        "host",
     ):
         value = metadata.get(key)
         if value is not None and not isinstance(value, (dict, list)):

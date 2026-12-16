@@ -205,6 +205,42 @@ export type ServiceReports = {
   rows: MetricRow[];
 };
 
+export type HouseAndLifeSummary = {
+  site_key: string;
+  generated_at: string;
+  events_total: number;
+  provenance: { real: number; sample: number; smoke: number };
+  by_event_type: Record<string, { real: number; sample: number; smoke: number; total: number }>;
+  sources_real: Record<string, number>;
+  channels_real: Record<string, number>;
+  devices_real: Record<string, number>;
+  real_visitors: number;
+  kpis_real: {
+    page_views: number;
+    returning_page_views: number;
+    return_rate_percent: number;
+    house_clicks: number;
+    house_clicks_by_location: Record<string, number>;
+    utility_uses: number;
+    utility_uses_by_tool: Record<string, number>;
+    game_plays: number;
+    game_duration_seconds_total: number;
+    affiliate_clicks: number;
+    life_registrations: number;
+    house_lead_submits: number;
+    life_registrations_stored_real: number;
+  };
+  registrations: {
+    total: number;
+    test: number;
+    real: number;
+    by_service: Record<string, { total: number; real: number; test: number }>;
+  };
+  deal_placement: string;
+  games_status: string;
+  note: string;
+};
+
 export type ContentPlanItem = {
   id: string;
   service_key: string;
@@ -387,4 +423,8 @@ export function patchContentPlanItem(
 
 export function getSatelliteReport(): Promise<SatelliteReport> {
   return apiRequest<SatelliteReport>('/api/service-cms/satellite/articles');
+}
+
+export function getHouseAndLifeSummary(): Promise<HouseAndLifeSummary> {
+  return apiRequest<HouseAndLifeSummary>('/api/house-and-life/summary');
 }

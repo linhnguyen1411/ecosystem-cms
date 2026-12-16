@@ -34,7 +34,15 @@ CACHE_TTL_SECONDS = 60
 EXPIRING_SOON_HOURS = 72
 HISTORY_LIMIT = 80
 
-SERVICE_PREFIX = {"bds": "bds", "varena": "varena", "iqkids": "iqkids", "farm": "nongsan"}
+SERVICE_PREFIX = {
+    "bds": "bds",
+    "varena": "varena",
+    "iqkids": "iqkids",
+    "farm": "nongsan",
+    "houseandlife": "houseandlife",
+}
+HOUSE_AND_LIFE_SERVICE_KEY = "houseandlife"
+DEAL_SERVICE_KEYS = tuple(SERVICE_KEYS) + (HOUSE_AND_LIFE_SERVICE_KEY,)
 
 PLACEMENT_TEMPLATES = (
     ("trang-chinh", "Trang chính", "main"),
@@ -71,6 +79,12 @@ SERVICE_CATEGORIES = {
         "Bàn ghế học tập",
         "Tai nghe cho trẻ",
         "Bàn phím cho trẻ",
+    ),
+    "houseandlife": (
+        "Đồ nhà ở",
+        "Nội thất",
+        "Thiết bị gia dụng",
+        "Đồ chuyển nhà",
     ),
 }
 
@@ -138,25 +152,34 @@ def deal_is_test(deal: dict) -> bool:
 
 def _service(value: str | None) -> str:
     key = normalize_service_key(value)
-    if key not in SERVICE_KEYS:
+    if key not in DEAL_SERVICE_KEYS:
         raise_error(400, "Dịch vụ không hợp lệ.")
     return key
 
 
 def placements_for(service_key: str | None = None) -> list[dict]:
-    keys = [(_service(service_key),)] if service_key else [(k,) for k in SERVICE_KEYS]
+    keys = [(_service(service_key),)] if service_key else [(k,) for k in DEAL_SERVICE_KEYS]
     rows = []
     for (key,) in keys:
         prefix = SERVICE_PREFIX[key]
-        for slug, label, page_type in PLACEMENT_TEMPLATES:
+        templates = (
+            PLACEMENT_TEMPLATES[:1]
+            if key == HOUSE_AND_LIFE_SERVICE_KEY
+            else PLACEMENT_TEMPLATES
+        )
+        for slug, label, page_type in templates:
             rows.append(
                 {
                     "code": f"{prefix}:{slug}",
                     "service_key": key,
                     "slug": slug,
-                    "label": label,
+                    "label": ("Trang chính House & Life" if key == HOUSE_AND_LIFE_SERVICE_KEY else label),
                     "page_type": page_type,
-                    "description": f"{label} — dịch vụ {key}",
+                    "description": (
+                        "Vị trí deal đồ nhà mới trên landing House & Life"
+                        if key == HOUSE_AND_LIFE_SERVICE_KEY
+                        else f"{label} — dịch vụ {key}"
+                    ),
                 }
             )
     return rows
@@ -1288,6 +1311,8 @@ def _widget_payload(db: Session, placement_code: str, now: datetime | None = Non
                 "shop_type": raw.get("shop_type") or "unknown",
                 "score": claimed.get("score"),
                 "promo_expires_at": raw.get("promo_expires_at"),
+                "sync_time": raw.get("sync_time"),
+                "updated_at": raw.get("updated_at"),
                 "click_url": (
                     f"/go/deal/{raw['id']}?placement={urllib.parse.quote(placement_code)}"
                     f"&cart={urllib.parse.quote(cart['id'])}"

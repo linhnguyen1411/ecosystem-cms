@@ -23,6 +23,7 @@ from .routers import (
     deal_vault,
     dedupe,
     health,
+    house_and_life,
     lead_magnet,
     leads,
     moderation,
@@ -138,6 +139,7 @@ for module in (
     service_cms,
     deal_vault,
     satellite,
+    house_and_life,
     seo,
 ):
     app.include_router(module.router)

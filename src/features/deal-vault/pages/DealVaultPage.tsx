@@ -44,6 +44,7 @@ const btnPrimary =
 
 const SERVICES = [
   { value: 'bds', label: 'BĐS' },
+  { value: 'houseandlife', label: 'House & Life' },
   { value: 'varena', label: 'V-Arena' },
   { value: 'farm', label: 'Nông Sản Xanh' },
   { value: 'iqkids', label: 'IQ Kids' },

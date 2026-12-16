@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, TrendingUp } from 'lucide-react';
-import { getServiceReports, type ServiceReports } from '../services/serviceCmsApi';
+import {
+  getHouseAndLifeSummary,
+  getServiceReports,
+  type HouseAndLifeSummary,
+  type ServiceReports,
+} from '../services/serviceCmsApi';
 import { DataNoteBanner, KpiCard, SERVICE_ORDER, StatusBadge, inputClass, serviceLabel } from '../components/ui';
 
 type Notify = (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -71,6 +76,16 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
   const [channel, setChannel] = useState('');
   const [loading, setLoading] = useState(true);
   const [report, setReport] = useState<ServiceReports | null>(null);
+  const [hol, setHol] = useState<HouseAndLifeSummary | null>(null);
+
+  const loadHol = useCallback(async () => {
+    try {
+      const data = await getHouseAndLifeSummary();
+      setHol(data);
+    } catch {
+      setHol(null);
+    }
+  }, []);
 
   const load = useCallback(
     async (silent = false) => {
@@ -95,6 +110,10 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void loadHol();
+  }, [loadHol]);
 
   useEffect(() => {
     if (!report) return;
@@ -125,7 +144,10 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
         </div>
         <button
           type="button"
-          onClick={() => void load(true)}
+          onClick={() => {
+            void load(true);
+            void loadHol();
+          }}
           className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Tải lại
@@ -168,6 +190,35 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
           ))}
         </select>
       </div>
+
+      {hol && (
+        <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-white">Landing House &amp; Life — chỉ số thật</h3>
+            <span className="text-[11px] text-slate-500">Cập nhật: {formatTime(hol.generated_at)}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+            <KpiCard label="Lượt xem trang" value={num(hol.kpis_real.page_views)} accent="text-rose-300" />
+            <KpiCard label="Khách quay lại" value={num(hol.kpis_real.returning_page_views)} />
+            <KpiCard label="Tỷ lệ quay lại" value={`${num(hol.kpis_real.return_rate_percent)}%`} />
+            <KpiCard label="Click sang House" value={num(hol.kpis_real.house_clicks)} />
+            <KpiCard label="Dùng tiện ích" value={num(hol.kpis_real.utility_uses)} />
+            <KpiCard label="Lượt chơi game" value={num(hol.kpis_real.game_plays)} />
+            <KpiCard label="Click affiliate" value={num(hol.kpis_real.affiliate_clicks)} />
+            <KpiCard
+              label="Đăng ký Life / nhu cầu House"
+              value={`${num(hol.kpis_real.life_registrations)} / ${num(hol.kpis_real.house_lead_submits)}`}
+            />
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            Thật {num(hol.provenance.real)} · kiểm thử/smoke bị loại {num(hol.provenance.smoke)} · mẫu bị loại{' '}
+            {num(hol.provenance.sample)} · khách thật {num(hol.real_visitors)} · đăng ký Life lưu thật{' '}
+            {num(hol.registrations.real)} (test {num(hol.registrations.test)}) · vị trí deal {hol.deal_placement} · danh
+            mục game: {hol.games_status === 'pending_prompt_file' ? 'chờ file prompt sàn game' : hol.games_status}.{' '}
+            {hol.note}
+          </p>
+        </div>
+      )}
 
       {loading && !report ? (
         <p className="py-12 text-center text-sm text-slate-400">Đang tải báo cáo dịch vụ…</p>

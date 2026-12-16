@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{TITLE}}</title>
+  <meta name="description" content="{{META_DESCRIPTION}}">
+  <meta name="robots" content="{{ROBOTS}}">
+  <link rel="canonical" href="{{CANONICAL}}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{BRAND}}">
+  <meta property="og:title" content="{{TITLE}}">
+  <meta property="og:description" content="{{META_DESCRIPTION}}">
+  <meta property="og:url" content="{{CANONICAL}}">
+  <meta property="og:image" content="{{OG_IMAGE}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" as="image" href="/house-and-life/assets/hero-home-900.webp" imagesrcset="/house-and-life/assets/hero-home-900.webp 900w, /house-and-life/assets/hero-home.webp 1280w" imagesizes="(max-width: 900px) 100vw, 560px" type="image/webp">
+  <link rel="stylesheet" href="/house-and-life/assets/styles.css">
+  <script type="application/ld+json">{{JSON_LD}}</script>
+  <script>window.__HOL_CONFIG__ = {{CONFIG_JSON}};</script>
+  <script src="/house-and-life/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+  {{PREVIEW_NOTE}}
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="{{BRAND}} — về đầu trang">
+        <span class="brand-mark" aria-hidden="true">H&amp;L</span>
+        <span class="brand-text">
+          <strong>{{BRAND}}</strong>
+          <small>{{MAIN_SLOGAN}}</small>
+        </span>
+      </a>
+      <nav class="desktop-nav" aria-label="Điều hướng chính">
+        <a href="#house">House</a>
+        <a href="#life">Life</a>
+        <a href="#tien-ich">Tiện ích</a>
+        <a href="#bai-viet">Bài viết</a>
+        <a href="#ve-chung-toi">Về chúng tôi</a>
+      </nav>
+      <div class="header-actions">
+        {{HEADER_CONTACT}}
+        <a class="btn btn-primary btn-sm" href="{{HOUSE_HEADER_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="header">Tìm nhà đất</a>
+        <a class="btn btn-outline btn-sm header-utility" href="#tien-ich">Dùng tiện ích miễn phí</a>
+        <button class="menu-toggle" type="button" id="mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Mở menu">Menu</button>
+      </div>
+    </div>
+    <nav class="mobile-nav" id="mobile-menu" aria-label="Điều hướng mobile" hidden>
+      <div class="container mobile-nav-inner">
+        <a href="#house">House</a>
+        <a href="#life">Life</a>
+        <a href="#tien-ich">Tiện ích</a>
+        <a href="#bai-viet">Bài viết</a>
+        <a href="#ve-chung-toi">Về chúng tôi</a>
+        <a class="btn btn-primary" href="{{HOUSE_HEADER_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="mobile_menu">Tìm nhà đất</a>
+        <a class="btn btn-outline" href="#tien-ich">Dùng tiện ích miễn phí</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">{{POSITIONING}}</p>
+          <h1 id="hero-title">{{MAIN_SLOGAN}}</h1>
+          <p class="hero-lead">{{HERO_DESCRIPTION}}</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="{{HOUSE_HERO_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="hero">Xem nhà đất Nam Đà Nẵng</a>
+            <a class="btn btn-outline btn-lg" href="#tien-ich">Tính lãi vay và chi phí sang tên</a>
+          </div>
+          <ul class="hero-points" aria-label="Điểm nổi bật">
+            <li>House: nhà đất lẻ Nam Đà Nẵng từ bdsnamdanang.vn</li>
+            <li>Tiện ích tính toán miễn phí, ghi rõ giả định</li>
+            <li>Life: dịch vụ quanh đời sống gia đình</li>
+          </ul>
+        </div>
+        <div class="hero-media">
+          <picture>
+            <source type="image/webp" srcset="/house-and-life/assets/hero-home-900.webp 900w, /house-and-life/assets/hero-home.webp 1280w" sizes="(max-width: 900px) 100vw, 560px">
+            <img src="/house-and-life/assets/hero-home.webp" width="1280" height="714" alt="Gia đình đi bộ về nhà trong khu dân cư Nam Đà Nẵng" fetchpriority="high" decoding="async">
+          </picture>
+        </div>
+      </div>
+    </section>
+
+    <section class="section doors-section" aria-labelledby="doors-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Hai cánh cửa</p>
+          <h2 id="doors-title">Từ ngôi nhà đến cuộc sống mỗi ngày</h2>
+        </div>
+        <div class="doors-grid">
+          <article class="door-card door-house" id="house">
+            <p class="eyebrow">House</p>
+            <h3>Tìm nơi ở phù hợp</h3>
+            <p class="door-slogan">{{HOUSE_SLOGAN}}</p>
+            <p>Nhà đất lẻ Nam Đà Nẵng tại bdsnamdanang.vn: xem giá, pháp lý, hỗ trợ vay mua nhà và để sale tự đăng tin minh bạch. House là trang chủ lực về bất động sản của House &amp; Life.</p>
+            <ul class="mini-list">
+              <li>Tin nhà đất lẻ Nam Đà Nẵng, giá và pháp lý rõ ràng</li>
+              <li>Kênh đăng tin minh bạch cho sale</li>
+              <li>Tiện ích tính lãi vay, thuế phí sang tên</li>
+            </ul>
+            <div class="card-actions">
+              <a class="btn btn-primary" href="{{HOUSE_DOOR_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="door_house">Vào House — Nhà đất Nam Đà Nẵng</a>
+            </div>
+          </article>
+          <article class="door-card door-life" id="life">
+            <p class="eyebrow">Life</p>
+            <h3>Sống tốt trong ngôi nhà đó</h3>
+            <p>Dịch vụ và tiện ích quanh đời sống gia đình: đồ nhà ở, V-Arena, IQ Kids, Nông Sản Xanh và Giải trí game HTML. Dịch vụ chưa mở được ghi rõ trạng thái và nhận đăng ký quan tâm.</p>
+            <ul class="mini-list">
+              <li>Đồ nhà ở, thiết bị và đồ chuyển nhà</li>
+              <li>V-Arena, IQ Kids, Nông Sản Xanh</li>
+              <li>Giải trí: sàn game HTML thuần giải trí, tách riêng khỏi IQ Kids</li>
+            </ul>
+            <div class="card-actions">
+              <a class="btn btn-outline" href="#dich-vu" data-cta-location="door_life">Khám phá Life</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section journey-section" id="hanh-trinh" aria-labelledby="journey-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Hành trình 4 chặng</p>
+          <h2 id="journey-title">Đồng hành từ chuẩn bị mua nhà đến sống cùng gia đình</h2>
+        </div>
+        <div class="journey-grid">{{JOURNEY_CARDS}}</div>
+      </div>
+    </section>
+
+    <section class="section utilities-section" id="tien-ich" aria-labelledby="utilities-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Tiện ích dùng ngay</p>
+          <h2 id="utilities-title">Tính nhanh chi phí mua nhà</h2>
+          <p>Miễn phí, không cần đăng ký. Mỗi công cụ hiển thị giả định, phiên bản công thức và ngày cập nhật; kết quả chỉ để tham khảo, không thay thế tư vấn tài chính, pháp lý hay thuế.</p>
+        </div>
+        <div class="tools-grid">{{UTILITY_CARDS}}</div>
+      </div>
+    </section>
+
+    <section class="section services-section" id="dich-vu" aria-labelledby="services-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Dịch vụ Life</p>
+          <h2 id="services-title">Những dịch vụ quanh đời sống gia đình</h2>
+          <p>Chỉ dịch vụ đã kết nối thật mới mở. Dịch vụ đang chuẩn bị hoặc chưa có nguồn chính thức được ghi rõ trạng thái; bạn có thể để lại nhu cầu để được thông báo khi mở.</p>
+        </div>
+        <div class="services-grid">{{SERVICE_CARDS}}</div>
+        <p class="meta">Sàn game Giải trí dành cho người dùng phổ thông, không phải game học tập và tách riêng khỏi IQ Kids. Mỗi game trước khi phát hành phải kiểm tra bản quyền nội dung/âm thanh/hình ảnh, hiệu năng mobile, độ tuổi, quảng cáo/affiliate và dữ liệu thu thập; không có game nào được tự thêm ngoài danh mục đã chốt.</p>
+      </div>
+    </section>
+
+    <section class="section articles-section" id="bai-viet" aria-labelledby="articles-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Bài viết theo hành trình</p>
+          <h2 id="articles-title">Nội dung chia theo 4 chặng mua nhà và sống cùng gia đình</h2>
+          <p>Bài viết thật đã duyệt được xuất bản; bài còn nháp được ghi rõ trạng thái chờ duyệt. Bài vệ tinh chỉ dẫn về House khi thật sự liên quan, dùng neo tự nhiên, gắn UTM và không rải liên kết toàn site.</p>
+        </div>
+        <div class="articles-grid">{{ARTICLE_COLUMNS}}</div>
+      </div>
+    </section>
+
+    {{DEAL_SECTION}}
+
+    <section class="section trust-section" id="niem-tin" aria-labelledby="trust-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Niềm tin</p>
+          <h2 id="trust-title">Thông tin minh bạch, không bịa số liệu</h2>
+        </div>
+        <div class="trust-grid">
+          <article class="trust-card">
+            <h3>Nguồn dữ liệu &amp; ngày cập nhật</h3>
+            <p>Dữ liệu nhà đất và giá đất hiển thị tại trang nguồn bdsnamdanang.vn. Landing không sao chép tin đăng và không tự tạo giá; ngày cập nhật, phạm vi dữ liệu theo trang nguồn.</p>
+            <a class="text-link" href="{{PRICE_DATA_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="trust_price_data">Xem dữ liệu giá đất Nam Hòa Xuân</a>
+          </article>
+          <article class="trust-card">
+            <h3>Tin đăng và người đăng</h3>
+            <p>Tin nhà đất lẻ do sale tự đăng trên bdsnamdanang.vn. Thông tin người đăng và lịch sử cập nhật hiển thị theo năng lực hệ thống BĐS; khi chưa có dữ liệu xác minh, landing không hiển thị nhãn xác minh giả.</p>
+          </article>
+          <article class="trust-card">
+            <h3>Tiện ích miễn phí, giả định rõ ràng</h3>
+            <p>Công cụ tính toán chỉ dùng công thức và giả định được công bố ngay cạnh kết quả, có phiên bản công thức và ngày cập nhật. Không có phí ẩn, không yêu cầu thông tin cá nhân để tính.</p>
+          </article>
+          <article class="trust-card">
+            <h3>Affiliate &amp; dữ liệu cá nhân</h3>
+            <p>Deal đồ nhà ở chỉ hiển thị khi nối nguồn Shopee Affiliate/ACCESSTRADE thật, có nhãn affiliate rõ ràng. Không bán dữ liệu cá nhân; form chỉ thu thông tin liên hệ khi bạn chủ động gửi và đồng ý. Chỉ số công khai dùng số thật, không dùng số mẫu hay smoke.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section about-section" id="ve-chung-toi" aria-labelledby="about-title">
+      <div class="container about-grid">
+        <div>
+          <p class="eyebrow">Về chúng tôi</p>
+          <h2 id="about-title">{{BRAND}} — {{MAIN_SLOGAN}}</h2>
+          <p>{{POSITIONING}}</p>
+          <p>House &amp; Life gồm hai phần: <strong>House</strong> là trang nhà đất Nam Đà Nẵng bdsnamdanang.vn — nơi sale tự đăng tin và người mua tìm nơi ở phù hợp; <strong>Life</strong> là các tiện ích và dịch vụ quanh đời sống gia đình như đồ nhà ở, thể thao, học tập cho trẻ, thực phẩm theo mùa và giải trí lành mạnh.</p>
+          <p>Landing này là trang thương hiệu mẹ định hướng và điều phối; House vẫn là nơi giao dịch bất động sản chính và không bị thay thế.</p>
+        </div>
+        <figure class="about-media">
+          <img src="/house-and-life/assets/family-home.webp" width="900" height="672" loading="lazy" decoding="async" alt="Gia đình quây quần trong phòng khách ngôi nhà mới">
+        </figure>
+      </div>
+    </section>
+
+    <section class="section forms-section" id="nhu-cau" aria-labelledby="forms-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Để lại nhu cầu</p>
+          <h2 id="forms-title">Hai biểu mẫu tách riêng House và Life</h2>
+          <p>Nhu cầu House được chuyển về CRM riêng của bdsnamdanang.vn. Đăng ký Life được lưu theo từng dịch vụ để đo nhu cầu. Cả hai form đều có chống spam và thông báo kết quả thật; không gửi dữ liệu ra ngoài khi chưa nối thật.</p>
+        </div>
+        <div class="forms-grid">
+          <article class="form-card" id="nhu-cau-house">
+            <div class="form-head">
+              <h3>Nhu cầu mua nhà đất</h3>
+              {{HOUSE_FORM_BADGE}}
+            </div>
+            <p class="meta">Dành cho người muốn tìm nhà/đất Nam Đà Nẵng. Lead không lưu thành lead dịch vụ trong CMS dùng chung.</p>
+            <form id="house-lead-form" class="lead-form" data-form="house" novalidate>
+              <label for="house-area">Khu vực quan tâm</label>
+              <select id="house-area" name="area" required>
+                <option value="">Chọn khu vực</option>
+                {{AREA_OPTIONS}}
+              </select>
+              <label for="house-budget">Ngân sách</label>
+              <select id="house-budget" name="budget" required>
+                <option value="">Chọn ngân sách</option>
+                {{BUDGET_OPTIONS}}
+              </select>
+              <label for="house-type">Loại nhà/đất</label>
+              <select id="house-type" name="property_type" required>
+                <option value="">Chọn loại</option>
+                {{TYPE_OPTIONS}}
+              </select>
+              <label for="house-phone">Số điện thoại / Zalo</label>
+              <input id="house-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="VD: 09xx xxx xxx" required>
+              <label for="house-note">Ghi chú thêm (không bắt buộc)</label>
+              <textarea id="house-note" name="note" rows="2" maxlength="500"></textarea>
+              <label class="check-row" for="house-consent">
+                <input id="house-consent" name="consent" type="checkbox" required>
+                <span>Tôi đồng ý được liên hệ về nhu cầu mua nhà đất này.</span>
+              </label>
+              <div class="hp-field" aria-hidden="true">
+                <label for="house-website">Website</label>
+                <input id="house-website" name="website" type="text" tabindex="-1" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary">Gửi nhu cầu House</button>
+              <p class="form-msg" data-form-msg="house" role="status" aria-live="polite"></p>
+            </form>
+          </article>
+          <article class="form-card" id="dang-ky-life">
+            <div class="form-head">
+              <h3>Đăng ký quan tâm dịch vụ Life</h3>
+              {{LIFE_FORM_BADGE}}
+            </div>
+            <p class="meta">Đăng ký được lưu theo từng dịch vụ để đo nhu cầu và liên hệ khi dịch vụ mở.</p>
+            <form id="life-registration-form" class="lead-form" data-form="life" novalidate>
+              <label for="life-service">Dịch vụ quan tâm</label>
+              <select id="life-service" name="service_key" required>
+                <option value="">Chọn dịch vụ</option>
+                {{LIFE_SERVICE_OPTIONS}}
+              </select>
+              <label for="life-channel">Kênh liên hệ</label>
+              <select id="life-channel" name="contact_channel" required>
+                <option value="phone">Điện thoại</option>
+                <option value="zalo">Zalo</option>
+                <option value="email">Email</option>
+              </select>
+              <label for="life-contact">Thông tin liên hệ (SĐT/Zalo hoặc email)</label>
+              <input id="life-contact" name="contact_value" type="text" autocomplete="tel" placeholder="SĐT/Zalo hoặc email" required>
+              <label class="check-row" for="life-consent">
+                <input id="life-consent" name="consent" type="checkbox" required>
+                <span>Tôi đồng ý nhận tin về dịch vụ đã chọn.</span>
+              </label>
+              <div class="hp-field" aria-hidden="true">
+                <label for="life-website">Website</label>
+                <input id="life-website" name="website" type="text" tabindex="-1" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary">Đăng ký quan tâm Life</button>
+              <p class="form-msg" data-form-msg="life" role="status" aria-live="polite"></p>
+            </form>
+          </article>
+        </div>
+        <p class="meta">Khi gửi form, bạn đồng ý xử lý thông tin liên hệ theo <a href="#chinh-sach-rieng-tu">chính sách riêng tư</a>. Chúng tôi không bán dữ liệu cá nhân.</p>
+      </div>
+    </section>
+
+    <section class="section legal-section" id="chinh-sach" aria-labelledby="legal-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Chính sách</p>
+          <h2 id="legal-title">Riêng tư, điều khoản và công bố affiliate</h2>
+        </div>
+        <div class="legal-grid">
+          <article class="legal-card" id="chinh-sach-rieng-tu">
+            <h3>Chính sách riêng tư</h3>
+            <p>Chúng tôi chỉ thu thông tin liên hệ (số điện thoại/Zalo/email) khi bạn chủ động gửi form và đồng ý. Thông tin được dùng để phản hồi nhu cầu, không bán cho bên thứ ba. Sự kiện đo lường không chứa số điện thoại/email; không thu thập dữ liệu trẻ em quá mức cần thiết. Bạn có thể yêu cầu xóa thông tin qua hotline {{HOTLINE_LABEL}}.</p>
+          </article>
+          <article class="legal-card" id="dieu-khoan">
+            <h3>Điều khoản sử dụng</h3>
+            <p>Thông tin, công cụ tính toán và bài viết trên landing chỉ mang tính tham khảo, không phải cam kết lãi suất, giá hay tư vấn tài chính/pháp lý/thuế. Dữ liệu nhà đất và giao dịch thực hiện tại bdsnamdanang.vn hoặc đơn vị cung cấp dịch vụ tương ứng. Dịch vụ chưa mở không nhận phí và không cam kết ngày mở.</p>
+          </article>
+          <article class="legal-card" id="cong-bo-affiliate">
+            <h3>Công bố affiliate</h3>
+            <p>Một số liên kết sản phẩm/deal đồ nhà ở có thể là liên kết affiliate (Shopee Affiliate/ACCESSTRADE) và House &amp; Life có thể nhận hoa hồng khi bạn mua qua liên kết, không làm tăng giá bạn trả. Liên kết affiliate được ghi nhãn rõ; giá, khuyến mãi và điều kiện hiển thị theo nguồn tại thời điểm cập nhật. Khi chưa nối nguồn thật, khối deal được ẩn hoặc ghi rõ trạng thái trống.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <strong>{{BRAND}}</strong>
+        <p>{{MAIN_SLOGAN}} — {{POSITIONING}}</p>
+        <p class="meta">Hotline hỗ trợ: <strong>{{HOTLINE_LABEL}}</strong></p>
+        <div class="footer-contact">{{CONTACT_BUTTONS}}</div>
+        <p class="meta">© {{BRAND}} <span id="hol-year"></span>. Thông tin chỉ mang tính tham khảo.</p>
+      </div>
+      <div class="footer-col">
+        <h3>House</h3>
+        <ul>
+          <li><a href="{{HOUSE_FOOTER_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="footer">Nhà đất Nam Đà Nẵng</a></li>
+          <li><a href="{{PRICE_DATA_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="footer_price_data">Dữ liệu giá đất Nam Hòa Xuân</a></li>
+          <li><a href="#tien-ich">Tiện ích mua nhà</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h3>Life</h3>
+        <ul>{{LIFE_FOOTER_LINKS}}</ul>
+      </div>
+      <div class="footer-col">
+        <h3>Về House &amp; Life</h3>
+        <ul>
+          <li><a href="#ve-chung-toi">Về chúng tôi</a></li>
+          <li><a href="#nhu-cau">Liên hệ / để lại nhu cầu</a></li>
+          <li><a href="#chinh-sach-rieng-tu">Chính sách riêng tư</a></li>
+          <li><a href="#dieu-khoan">Điều khoản sử dụng</a></li>
+          <li><a href="#cong-bo-affiliate">Công bố affiliate</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <div class="game-modal" id="game-modal" role="dialog" aria-modal="true" aria-labelledby="game-modal-title" hidden>
+    <div class="game-modal-backdrop" data-game-close></div>
+    <div class="game-modal-panel" role="document">
+      <div class="game-modal-head">
+        <div>
+          <h2 id="game-modal-title">Game giải trí</h2>
+          <p class="meta">Game HTML thuần giải trí, tách riêng khỏi IQ Kids. Khung chơi tách biệt; không quảng cáo cá nhân hóa cho trẻ em và không thu thập dữ liệu trẻ em.</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" data-game-close aria-label="Đóng game và quay lại trang">Thoát game</button>
+      </div>
+      <div class="game-frame-wrap" id="game-frame-wrap">
+        <p class="meta">Đang tải game...</p>
+      </div>
+      <p class="meta">Không chia sẻ thông tin cá nhân khi chơi. Bạn có thể thoát bất cứ lúc nào để quay lại landing.</p>
+    </div>
+  </div>
+
+  <noscript>
+    <p class="noscript-note">Trang vẫn xem được nội dung và liên kết khi chưa bật JavaScript; công cụ tính toán, form và sổ đo lường cần JavaScript. Bạn có thể gọi hotline {{HOTLINE_LABEL}} để được hỗ trợ.</p>
+  </noscript>
+</body>
+</html>

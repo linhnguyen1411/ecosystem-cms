@@ -55,15 +55,23 @@ def calculate_utility_route(
     metadata_inputs = result.get("inputs")
     if canonical_key in OCCULT_TOOL_KEYS:
         metadata_inputs = {"redacted": True}
+    body_site_key = str(body.get("site_key") or "bds").strip()[:32] or "bds"
+    extra_meta = {
+        key: body.get(key)
+        for key in ("source", "channel", "campaign", "landing_page")
+        if body.get(key) not in (None, "")
+    }
     fields = build_event_fields(
         {
             "event_type": "utility_use",
+            "site_key": body_site_key,
             "tool_key": canonical_key,
             "utility_key": canonical_key,
             "page_path": str(body.get("page_path") or f"/tien-ich/{TOOL_SLUGS.get(canonical_key, canonical_key)}"),
             "session_id": body.get("session_id"),
             "visitor_id": body.get("visitor_id"),
             "metadata": {
+                **extra_meta,
                 "tool_key": canonical_key,
                 "formula_version": result.get("formula_version"),
                 "inputs": metadata_inputs,

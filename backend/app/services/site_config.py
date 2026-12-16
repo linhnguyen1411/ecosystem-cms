@@ -16,6 +16,7 @@ from ..config import get_settings
 
 DEFAULT_BRAND_NAME = "House & Life"
 DEFAULT_HOTLINE = "0947 92 43 43"
+DEFAULT_HOUSE_SITE_URL = "https://bdsnamdanang.vn"
 
 
 def phone_digits(value: object) -> str:
@@ -128,6 +129,45 @@ def get_site_branding(db=None) -> dict:
         "hotline": hotline,
         "hotline_display": hotline,
     }
+
+
+def hotline_is_configured(db=None) -> bool:
+    digits = phone_digits(get_hotline(db))
+    return 9 <= len(digits) <= 11
+
+
+def get_house_site_url(db=None) -> str:
+    explicit = _clean_url(
+        _env("HOUSE_SITE_URL") or _env("LANDING_HOUSE_URL") or _db_settings(db).get("house_site_url")
+    )
+    return explicit or DEFAULT_HOUSE_SITE_URL
+
+
+def get_landing_url(db=None) -> str:
+    return _clean_url(
+        _env("HOUSE_AND_LIFE_URL") or _env("LANDING_URL") or _db_settings(db).get("landing_url")
+    )
+
+
+def get_landing_service_urls() -> dict:
+    return {
+        "varena": _clean_url(_env("VARENA_PUBLIC_URL") or _env("HOUSE_AND_LIFE_VARENA_URL")),
+        "iqkids": _clean_url(_env("IQKIDS_PUBLIC_URL") or _env("HOUSE_AND_LIFE_IQKIDS_URL")),
+        "farm": _clean_url(_env("NONGSAN_PUBLIC_URL") or _env("HOUSE_AND_LIFE_NONGSAN_URL")),
+        "game": _clean_url(_env("GAME_PUBLIC_URL") or _env("HOUSE_AND_LIFE_GAME_URL")),
+    }
+
+
+def get_house_crm_webhook_url() -> str:
+    raw = _env("HOUSE_CRM_LEAD_WEBHOOK")
+    if not raw:
+        return ""
+    parsed = urlparse(raw)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return ""
+    if parsed.username or parsed.password:
+        return ""
+    return raw
 
 
 def allowed_redirect_domains(db=None) -> set[str]:
