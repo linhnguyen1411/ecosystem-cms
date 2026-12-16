@@ -20,6 +20,7 @@ from .routers import (
     chat,
     customers,
     dashboard,
+    deal_vault,
     dedupe,
     health,
     lead_magnet,
@@ -135,6 +136,7 @@ for module in (
     site_products,
     bds_source,
     service_cms,
+    deal_vault,
     satellite,
     seo,
 ):

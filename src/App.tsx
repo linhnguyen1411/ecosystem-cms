@@ -151,6 +151,9 @@ const ContentPlanPage = React.lazy(
 const SatelliteArticlesPage = React.lazy(
   () => import('./features/service-cms/pages/SatelliteArticlesPage'),
 );
+const DealVaultPage = React.lazy(
+  () => import('./features/deal-vault/pages/DealVaultPage'),
+);
 
 function ModuleFallback({ label = 'Đang tải module…' }: { label?: string }) {
   return (
@@ -1052,6 +1055,12 @@ export default function App() {
               {activeTab === 'satellite-articles' && canManageSettings && (
                 <Suspense fallback={<ModuleFallback label="Đang tải bài vệ tinh…" />}>
                   <SatelliteArticlesPage onNotify={showToast} />
+                </Suspense>
+              )}
+
+              {activeTab === 'deal-vault' && canManageSettings && (
+                <Suspense fallback={<ModuleFallback label="Đang tải kho deal…" />}>
+                  <DealVaultPage onNotify={showToast} />
                 </Suspense>
               )}
 

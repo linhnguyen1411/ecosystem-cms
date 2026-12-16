@@ -114,6 +114,7 @@ export function buildPrimaryNavItems(currentUser?: AuthUser | null): NavItemConf
   items.push({ id: 'content-plan', label: 'Kế hoạch 14 ngày', icon: CalendarCheck });
   items.push({ id: 'satellite-articles', label: 'Bài vệ tinh', icon: Newspaper });
   items.push({ id: 'affiliate', label: 'Affiliate', icon: Megaphone });
+  items.push({ id: 'deal-vault', label: 'Kho deal & vị trí', icon: Tags });
 
   return items;
 }
