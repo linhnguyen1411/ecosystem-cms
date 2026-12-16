@@ -16,7 +16,8 @@ DEFAULT_APPROVAL_POLICY = {
 
 DEFAULT_SETTINGS = {
     "site_name": "House & Life",
-    "site_url": "https://bdsdanang.site",
+    "site_url": "",
+    "site_domain": "",
     "hotline": "0947 92 43 43",
     "hotline_display": "0947 92 43 43",
     "project_display_order": [],

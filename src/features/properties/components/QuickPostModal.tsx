@@ -25,7 +25,7 @@ type Props = {
   marketZones: MarketZoneOption[];
 };
 
-const SAMPLE_RAW_TEXT = `Chính chủ cần bán gấp lô đất B2-15 lô 45 KĐT Nam Hòa Xuân, mặt tiền đường 7.5m Minh Mạng, diện tích 100m2 (5x20), hướng Đông Nam mát mẻ, sổ hồng riêng sẵn sàng sang tên công chứng ngay. Giá bán nhanh 3.85 tỷ bớt lộc. Liên hệ chính chủ: 0905777594 xem đất trực tiếp.`;
+const SAMPLE_RAW_TEXT = `Chính chủ cần bán gấp lô đất B2-15 lô 45 KĐT Nam Hòa Xuân, mặt tiền đường 7.5m Minh Mạng, diện tích 100m2 (5x20), hướng Đông Nam mát mẻ, sổ hồng riêng sẵn sàng sang tên công chứng ngay. Giá bán nhanh 3.85 tỷ bớt lộc. Liên hệ chính chủ: 0947 92 43 43 xem đất trực tiếp.`;
 
 const MAX_IMAGES = 8;
 
@@ -302,7 +302,7 @@ export default function QuickPostModal({ isOpen, onClose, onSuccess, onNotify, p
               rows={4}
               value={rawText}
               onChange={e => setRawText(e.target.value)}
-              placeholder="Ví dụ: Bán đất B2-15 lô 45 Nam Hòa Xuân, đường 7.5m Minh Mạng, 100m2 (5x20), hướng Đông Nam, sổ đỏ sẵn. Giá 3.85 tỷ. LH 0905777594..."
+              placeholder="Ví dụ: Bán đất B2-15 lô 45 Nam Hòa Xuân, đường 7.5m Minh Mạng, 100m2 (5x20), hướng Đông Nam, sổ đỏ sẵn. Giá 3.85 tỷ. LH 0947 92 43 43..."
               className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3.5 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
             />
             <div className="flex justify-end">

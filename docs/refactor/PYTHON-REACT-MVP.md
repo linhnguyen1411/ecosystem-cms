@@ -543,3 +543,396 @@ Biến môi trường: `DATABASE_URL` (tự đổi `postgresql://` → `postgres
 - **Blocker 2 — phục vụ media upload runtime:** `backend/app/routers/seo.py` thêm `_serve_media_file` phục vụ các file trong `MEDIA_ROOT`/`public` thuộc `blog-covers`, `content-images`, `agent-avatars` (chỉ ảnh png/jpg/jpeg/webp/gif/avif, tên hợp lệ, chặn traversal/ẩn file), chạy trước khi fallback dist; URL `/blog-covers/...`, `/content-images/...` do upload trả về không còn 404 sau cutover.
 - **Blocker 3 — rate limit + khoá đăng nhập:** thêm `backend/app/rate_limit.py` (in-memory fixed-window, thread-safe) + middleware; port từ Node: login 10 lần/15 phút theo IP ở production (dev 1000 lần, bỏ qua localhost), khoá email lũy tiến 5 lần→15 phút / 7→30 phút / 10→60 phút (reset sau 2 giờ, bỏ qua ở dev/test), register 10 lần/15 phút, mọi `/api/public/*` 120 lần/phút, gửi chat công khai 30 lần/phút, tải lịch sử chat 120 lần/phút; trả 429 JSON tiếng Việt kèm `Retry-After`/`RateLimit-*`; thêm `TRUST_PROXY_HOPS` trong `config.py` để lấy IP thật sau nginx; tắt limiter khi `ENV=test`/`testing` để test không nhiễu.
 - **Kiểm chứng:** cập nhật `tests/test_settings_shortlinks_affiliate.py` (secret lưu ciphertext, mask vẫn cuối 4 ký tự, gửi masked/rỗng không ghi đè) + thêm `tests/test_cutover_blockers.py` (giải mã secret legacy cả 4 context + AI resolver, upload ảnh rồi GET được + chặn traversal, rate limit public/chat/login theo IP, X-Forwarded-For theo hops, khoá email lũy tiến, tắt limiter ở env test). `pytest -q` **141 passed**; khởi động lại uvicorn local 3101, smoke `/api/public/settings` 200, trang chủ 200, ảnh `/content-images/*.png` 200 `image/png`, traversal 404, thiếu file 404. Chưa commit/push/deploy; chưa đụng DB thật/production.
+
+### 2026-12-15 (tiếp 22, ecosystem-cms) — Port sửa tương thích deploy từ repo bdsdanang cũ
+
+- Port commit `747256e` của repo cũ sang `ecosystem-cms` (4 file): `backend/app/database.py` + `normalize_database_url` trong `backend/scripts/import_legacy.py` bỏ query param `schema` của Prisma khi nối PostgreSQL (giữ param khác); `public_property_dto` trong `backend/app/services/properties.py` map ảnh base64 thành `/property-images/{id}/{index}.jpg` + `gallery_images` (payload `/api/public/properties` local còn ~169 KB thay vì hàng chục MB).
+- Thêm 2 test regression trong `backend/tests/test_cutover_blockers.py` (`test_normalize_database_url_drops_prisma_schema_param`, `test_public_property_dto_maps_base64_images_to_property_image_urls`). `pytest -q` **143 passed**. Đã restart uvicorn local 3101 + Vite 5173 từ `ecosystem-cms`.
+
+---
+
+## 10. Cổng 1 — CMS lõi tối thiểu (ecosystem-cms, chưa deploy production)
+
+### 10.1 Đã triển khai
+
+- **Modular monolith**: `backend/app/modules/` khai báo ranh giới `core`, `bds`, `analytics` (đang hoạt động) và `varena`, `iqkids`, `farm` (planned, schema rỗng); API admin `GET /api/modules` (quyền `settings.system`).
+- **Alembic**: `backend/alembic.ini`, `backend/migrations/env.py`, revision `0001_baseline` (PostgreSQL chạy lại DDL `0001_init.sql`/`0002_chat.sql`/`0003_ai.sql` + tạo schema `varena`/`iqkids`/`farm`; SQLite dùng `Base.metadata.create_all` với `schema_translate_map`). Downgrade có sẵn.
+- **Registry sản phẩm vệ tinh**: `core.site_products` CRUD admin (`/api/site-products`, quyền `settings.system`, validate key/trạng thái/domain, audit create/update), public `GET /api/public/site-products` chỉ trả sản phẩm active và config an toàn (`path`, `features`, `brand`, `hotline`, `theme`); không lộ secret nội bộ.
+- **Auth/RBAC/Bảo mật**: giữ token HMAC có hạn + argon2/scrypt, RBAC theo role/scope hiện có; mọi API ghi yêu cầu đăng nhập + quyền (đã test 401/403). Rate limit login/đăng ký/public/chat giữ nguyên; lỗi thống nhất `{status,message}`; validate chặn field lạ (`extra=forbid`) ở site products.
+- **Audit log**: `services/audit.py` tự động che field nhạy cảm (`password`, `token`, `secret`, `api_key`, `otp`, `cookie`, ...) trong `before/after`; UI `/admin/audit` có lọc đối tượng/hành động + phân trang.
+- **Affiliate/quảng cáo**: CRUD sản phẩm/link, public `/api/public/affiliate`, click `/a/{slug}` ghi `affiliate_click` (hash IP) rồi 302; báo cáo `GET /api/analytics/affiliate-clicks?days=&site_key=` theo link/sản phẩm/ngữ cảnh (quyền `property.distribute`); UI `/admin/affiliate`.
+- **Analytics events**: giữ endpoint công khai đơn/batch, chuẩn hoá loại event (view, utility_use, call_click, zalo_click, lead_submit, affiliate_click...); `sanitize_event_metadata` loại bỏ key/giá trị dạng email/SĐT/họ tên/địa chỉ... trước khi lưu; chỉ lưu `ip_hash`, không IP thô.
+- **Cấu hình thương hiệu/tên miền**: `services/site_config.py` ưu tiên env `SITE_URL`, `SITE_DOMAIN`, `BRAND_NAME`, `HOTLINE` → `Settings` → DB `core.settings`; không hard-code `bdsdanang.site`/`nhadatnamdanang.vn` trong code runtime backend/frontend. Frontend hỗ trợ `VITE_SITE_URL`, `VITE_BRAND_NAME`; `src/vite-env.d.ts` thêm type cho `import.meta.env`.
+- **Health/version**: `/healthz`, `/readyz`, `/api/health`, `/api/version`, `/api/health/resources` (CPU, load, RAM, disk, uptime); middleware chấp nhận alias `/api/v1/*` và trả header `X-API-Version: v1`.
+- **Dev seed tách production**: `backend/scripts/seed_dev.py` từ chối `ENV=production|prod`, bắt buộc `SEED_ADMIN_PASSWORD` đạt chính sách mật khẩu, idempotent; tạo admin dev + 4 sản phẩm (bds active, varena/iqkids/farm planned) + affiliate demo + 4 event mẫu. Không in mật khẩu.
+- **Backup/restore**: `backend/scripts/backup_db.sh` (pg_dump custom format + `pg_restore --list` kiểm tra) và `backend/scripts/restore_db.sh` (bắt buộc `CONFIRM_RESTORE=yes`, `--clean --if-exists --no-owner --no-acl --exit-on-error`).
+- **Frontend admin**: thêm trang `Sản phẩm vệ tinh`, `Affiliate & Quảng cáo`, `Nhật ký hoạt động` trong sidebar nhóm quản trị (React lazy chunk, không iframe), chọn loại/trạng thái bằng `<select>` thật, hiển thị ranh giới mô-đun.
+
+### 10.2 Cách chạy local/staging
+
+```bash
+cd backend
+export ENV=development
+export DATABASE_URL="postgresql://<user>:<pass>@localhost:5432/<cms_db>"
+export SITE_URL="https://<domain-staging>"      # tùy chọn, ưu tiên cao nhất
+export SITE_DOMAIN="<domain-staging>"
+export BRAND_NAME="<thương hiệu>"
+export HOTLINE="<hotline>"
+export AUTH_SECRET="<secret-dài-ngẫu-nhiên>"
+export APP_URL="http://localhost:5173"
+
+# Migration (khởi tạo mới hoặc nâng cấp)
+python -m alembic -c alembic.ini upgrade head
+python -m alembic -c alembic.ini current
+
+# Chỉ dev/staging — seed tài khoản + dữ liệu mẫu (tự từ chối production)
+export SEED_ADMIN_EMAIL="admin@dev.local"
+export SEED_ADMIN_PASSWORD="<mật-khẩu-đủ-mạnh>"
+python -m scripts.seed_dev
+
+# Backend local
+python -m uvicorn app.main:app --host 127.0.0.1 --port 3101
+```
+
+```bash
+# Frontend (repo root)
+npm install
+VITE_SITE_URL="http://localhost:5173" VITE_BRAND_NAME="<thương hiệu>" npm run dev -- --host 127.0.0.1 --port 5173
+# hoặc build tĩnh
+npm run build   # dist/ ~3.9 MB, 122 file
+```
+
+Backup/restore (luôn thử restore ra DB tạm trước khi tin bản backup):
+
+```bash
+cd backend
+DATABASE_URL="postgresql://<user>:<pass>@<host>:5432/<db>" bash scripts/backup_db.sh /duong-dan/ngoai-repo-backups
+CONFIRM_RESTORE=yes bash scripts/restore_db.sh "postgresql://<user>:<pass>@<host>:5432/<db_tam>" /duong-dan/ngoai-repo-backups/cms-YYYYMMDD-HHMMSS.dump
+```
+
+Kiểm tra sau restore: đăng nhập admin, mở 3 trang mới, đối chiếu count các bảng `core.users`, `core.site_products`, `core.affiliate_links`, `analytics.events`, `core.audit_logs`.
+
+### 10.3 Bằng chứng kiểm thử (local, 2026-12-15)
+
+- `pytest -q backend/tests`: **150 passed** (gồm 7 test mới `backend/tests/test_gate1_core.py`: CRUD/RBAC/validate/audit site products + modules; mask audit + mask metadata analytics; affiliate CRUD + `/a/{slug}` 302 + báo cáo; event công khai + health `/api/v1` + resources; branding env; Alembic SQLite upgrade/downgrade; seed_dev từ chối production + idempotent).
+- **Alembic + seed trên PostgreSQL tạm cục bộ**: tạo DB scratch, `alembic upgrade head` → `0001_baseline (head)`, đủ 6 schema `core,bds,analytics,varena,iqkids,farm`; `seed_dev` chạy 2 lần: lần 1 tạo admin + 3 site product (bds đã có sẵn từ DDL) + 2 affiliate + 4 event; lần 2 idempotent (0 tạo mới). Đã xóa 2 DB scratch sau khi thử.
+- **Backup/restore drill trên PostgreSQL tạm**: dump custom format 86.862 bytes, restore từ chối khi thiếu `CONFIRM_RESTORE`, restore thành công sang DB đích với counts khớp `4,1,4,1` (site_products, affiliate_links, events, users). Đã xóa DB scratch.
+- **Smoke local**: uvicorn `127.0.0.1:3101` + Vite `127.0.0.1:5173`; đăng nhập `gate1-admin@dev.local`, mở `/admin/site-products`, `/admin/affiliate`, `/admin/audit`; tạo link demo và click `/a/demo-affiliate` 302; báo cáo affiliate 2 click; audit 36 bản ghi; gọi POST site-products không token bị 401.
+- **Tài nguyên local (không phải VPS production)**: uvicorn RSS ~161 MB, Vite RSS ~170 MB; `/api/health/resources` báo CPU 10, RAM hệ thống 24.576 MB (dùng 66,1%), đĩa local dùng 94,8% (máy dev). Chưa đo RAM/CPU trên VPS vì chưa deploy.
+- **Frontend build**: `vite build` thành công, `dist/` 3,9 MB / 122 file; chunk mới `SiteProductsPage`, `AffiliateAdminPage`, `AuditLogPage` lazy-load. `tsc --noEmit` còn 3 lỗi tồn tại từ trước (`server/ai/prompts/contentValidator.ts`, `vite.config.ts` thiếu type Node), không phát sinh lỗi mới.
+- **Kiểm tra hard-code**: grep runtime backend/frontend không còn `bdsdanang.site`/`nhadatnamdanang.vn` trong `backend/app`, `backend/scripts`, `backend/migrations/*.py`, `src`, `server`.
+
+### 10.4 Khoảng trống / cần duyệt ở cổng sau
+
+- Chưa deploy staging/production, chưa đổi nginx/DNS, chưa đụng DB thật; chờ người dùng báo tên miền `nhadatnamdanang.vn` và duyệt cổng tiếp theo.
+- Public landing/frontend cũ vẫn còn một số câu chữ thương hiệu/hotline hard-code trong component công khai; cấu hình env đã có cho backend + shell admin, cần đồng bộ nốt khi chuyển tên miền.
+- Audit log lịch sử cũ có thể chứa chuỗi email/SĐT trong `before/after`; masking chỉ áp dụng cho bản ghi mới, không tự sửa dữ liệu lịch sử.
+- Inbox/automation/desktop license/advanced modules vẫn ngoài MVP; các schema `varena`/`iqkids`/`farm` mới là ranh giới rỗng.
+- Chưa chạy load test thực tế nhiều người dùng; rate limit hiện in-memory như thiết kế ban đầu.
+- Chưa commit/push (chờ yêu cầu); chưa chạy production migration hay backup production.
+
+---
+
+## 11. Cổng 2 — Nối bất động sản vào CMS, chỉ bổ sung phần thiếu (ecosystem-cms, chưa deploy production)
+
+### 11.1 Phạm vi và nguyên tắc
+
+- Không xây lại frontend bất động sản đã hoàn thiện; giữ nguyên trang công khai/listings/detail, chỉ bổ sung adapter đọc, API/UI còn thiếu và sửa lệch cấu hình.
+- Adapter nguồn BĐS chỉ gọi HTTP GET, không ghi/sửa nguồn; đối chiếu chỉ đọc DB CMS. Không đụng dữ liệu thật, nginx, DNS hay CinnamonGo ở cổng này.
+- Tên miền, thương hiệu, hotline không hard-code: backend đọc qua `services/site_config.py`, frontend qua `src/seo/siteConfig.ts`. Hotline thống nhất mặc định **0947 92 43 43**, Zalo suy ra từ hotline.
+
+### 11.2 Đã triển khai (phần thật sự thiếu)
+
+- **Thương hiệu/hotline/domain tập trung**: backend `services/site_config.py` ưu tiên `SITE_URL`, `SITE_DOMAIN`, `BRAND_NAME`, `HOTLINE`, `ZALO_URL` → Settings → DB; áp dụng cho SSR, SEO metadata, share-card, mini landing, chatbot, quick property parser, share templates, preview và validate cấu hình. Frontend đọc `VITE_SITE_URL`, `VITE_BRAND_NAME`, `VITE_HOTLINE`/`VITE_HOTLINE_DISPLAY`, `VITE_ZALO_URL`, `VITE_FACEBOOK_URL`, `VITE_MESSENGER_URL`, `VITE_CONTACT_EMAIL`. Đã gỡ số phụ `0984 755 258` khỏi mô tả `/lien-he`; giá thuê hiển thị nhất quán `triệu/tháng` (quy đổi ×1000) giữa UI, share-card/landing và mẫu Fanpage/Group.
+- **Adapter/API đọc nguồn BĐS (read-only)**: `backend/app/services/bds_source.py`, router `GET /api/integrations/bds-source/status` và `GET /api/integrations/bds-source/reconcile?days=&sample_limit=` (quyền `settings.system`). Cấu hình `BDS_SOURCE_URL`, `BDS_SOURCE_TOKEN`, `BDS_SOURCE_TIMEOUT`, `BDS_SOURCE_ENABLED`; thiếu URL/tắt cờ hoặc lỗi từng mục được cô lập, không làm sập CMS. Báo cáo đối chiếu các nhóm tin, sale, khách/lead, URL/redirect, ảnh, giá/trạng thái, báo cáo hiệu quả; che token, chuỗi kết nối, SĐT/email/tên khách.
+- **CLI đối chiếu ngoài repo**: `backend/scripts/reconcile_bds_source.py` (`--source-url`, `--token`, `--timeout`, `--target-url`, `--days`, `--sample-limit`, `--report` ngoài repo; exit 0 khi không blocker, 1 khi có). Chỉ GET nguồn + SELECT DB CMS.
+- **Xem trước như khách**: `GET /api/properties/{property_id}/preview` trả `public_property_dto` theo allowlist (không lộ `internal_notes`), trạng thái công khai, lý do từ chối gần nhất, `public_url`, `hotline`; UI modal `PropertyPreviewModal` mở từ danh sách BĐS.
+- **Mẫu nội dung Fanpage/Group cần người duyệt**: API `GET/POST /api/properties/{property_id}/share-templates(/generate)` và `POST .../{template_id}/approve|reject`; lưu trong `Property.meta["share_templates"]`; trạng thái `pending_approval/approved/rejected`; **không tự động đăng** ra nền tảng ngoài, duyệt/từ chối cần quyền `property.distribute`, sale không tự duyệt mẫu của mình, có audit log; UI `ShareTemplatesModal` hiển thị nhãn “không tự đăng”, sao chép nội dung, duyệt/từ chối kèm lý do.
+- **Bàn làm việc sale**: `GET /api/sales/workspace` (`services/sale_workspace.py`) tổng hợp tin của tôi kèm lý do từ chối, lượt xem/liên hệ, hạn đăng và nhắc cập nhật/gia hạn, khách được giao, lịch xem, thông báo mới; `POST /api/properties/{id}/renew` gia hạn tin; UI `SalePortalPage` có khối “Bàn làm việc sale” và các thao tác trên từng tin: **Xem trước** (mở `PropertyPreviewModal` như khách), **Sửa tin** (điều hướng `/admin|my/properties?edit=<id>` để mở form sửa, đổi giá/trạng thái), **Gửi duyệt** (gọi `POST /api/properties/{id}/submit` cho tin `draft/rejected/hidden`, sau đó tải lại workspace) và **Gia hạn**. Sửa route guard `src/App.tsx` để URL trực tiếp `/admin/sale-portal` (mục con trong nhóm sidebar) không bị rơi về Dashboard; `PropertiesPage.tsx` hỗ trợ mở form sửa từ query `?edit=`.
+- **Frontend liên quan**: `PropertyPreviewModal.tsx`, `ShareTemplatesModal.tsx` (mới); `AdminPropertyDirectory.tsx` thêm nút “Xem trước như khách”, “Mẫu nội dung Fanpage/Group” ở cả 3 kiểu danh sách; `PropertiesPage.tsx` nối modal; `services/api.ts` thêm type/hàm preview, share templates, renew; `salesApi.ts` thêm `getSaleWorkspace`; `QuickPostModal.tsx` cập nhật hotline mẫu.
+- **Test mới**: `backend/tests/test_gate2_cms_gaps.py` (4 test: branding/hotline env, preview như khách + không lộ ghi chú nội bộ + lý do từ chối, mẫu Fanpage/Group cần duyệt/không tự đăng/audit, bàn làm việc sale) và `backend/tests/test_gate2_bds_source.py` (5 test: snapshot read-only + che dữ liệu, phát hiện lệch trường/redirect, cô lập lỗi/tắt nguồn, fallback public, CLI SQLite).
+
+### 11.3 Cấu hình chạy local/staging
+
+```bash
+cd backend
+export ENV=development
+export DATABASE_URL="postgresql://<user>:<pass>@<host>:5432/<cms_db>"
+export SITE_URL="https://<domain-staging>"          # tùy chọn, ưu tiên cao nhất
+export SITE_DOMAIN="<domain-staging>"
+export BRAND_NAME="<thương hiệu>"
+export HOTLINE="0947 92 43 43"
+export ZALO_URL="https://zalo.me/0947924343"        # tùy chọn; bỏ trống sẽ tự suy từ HOTLINE
+export APP_URL="http://localhost:5173"
+
+# Adapter nguồn BĐS (chỉ đọc) — bỏ trống/tắt cờ thì CMS chạy bình thường ở trạng thái disabled
+export BDS_SOURCE_URL="https://<nguon-bds>"
+export BDS_SOURCE_TOKEN="<token>"
+export BDS_SOURCE_TIMEOUT="10"
+export BDS_SOURCE_ENABLED="true"
+
+python -m uvicorn app.main:app --host 127.0.0.1 --port 3101
+```
+
+```bash
+# Frontend (repo root)
+VITE_SITE_URL="http://localhost:5173" \
+VITE_HOTLINE="0947 92 43 43" \
+VITE_BRAND_NAME="House & Life" \
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+
+```bash
+# Đối chiếu chỉ đọc nguồn BĐS với CMS (báo cáo ghi ngoài repo)
+cd backend
+BDS_SOURCE_URL="https://<nguon-bds>" BDS_SOURCE_TOKEN="<token>" \
+DATABASE_URL="postgresql://<user>:<pass>@<host>:5432/<cms_db>" \
+python -m scripts.reconcile_bds_source --report /duong-dan/ngoai-repo/reconcile-bds.json
+```
+
+API kiểm tra nhanh (cần token admin có `settings.system`): `GET /api/integrations/bds-source/status`, `GET /api/integrations/bds-source/reconcile`.
+
+### 11.4 Bằng chứng kiểm thử (local, 2026-12-15)
+
+- `pytest -q backend/tests`: **159 passed**, 1 warning (gồm **9 test Cổng 2** nêu trên; 4/4 `test_gate2_cms_gaps.py`, 5/5 `test_gate2_bds_source.py`).
+- **Frontend build**: `npm run build` thành công (Vite 6.4.6, 2241 module, 1.71s); `tsc --noEmit` chỉ còn lỗi tồn tại từ trước (`server/ai/prompts/contentValidator.ts`, `vite.config.ts`), không phát sinh lỗi trong file Cổng 2.
+- **Smoke trình duyệt local** (uvicorn `127.0.0.1:3101` + Vite `127.0.0.1:5173`, đăng nhập admin local):
+  - Danh sách BĐS → mở “Xem trước như khách”: modal hiển thị đúng tin theo dạng khách, hotline `0947 92 43 43`, trạng thái công khai/nháp, lý do từ chối (nếu có), không có ghi chú nội bộ.
+  - Mở “Mẫu nội dung Fanpage/Group”: hiển thị cảnh báo không tự đăng, tạo mẫu Fanpage + Group có tiêu đề/giá/hotline/Zalo/link/hashtag; duyệt mẫu đổi trạng thái “Đã duyệt” nhưng vẫn ghi “Không tự đăng”.
+  - Mở trực tiếp `/admin/sale-portal`: sau khi sửa route guard hiển thị đúng “Hồ sơ Sale” + khối “Bàn làm việc sale”; khi tạm gán 1 tin local cho admin, khối hiển thị đúng tin của tôi (tiêu đề, giá thuê `7.000 triệu/tháng`, diện tích, trạng thái, lượt xem/liên hệ) và đã **khôi phục nguyên trạng** phân công tin trong DB local sau khi kiểm tra.
+  - Smoke tiếp các thao tác tin trong bàn làm việc sale (dùng tin local `hidden` tạm gán cho admin, sau đó **khôi phục** `status=hidden`, `assigned_sale_id=null`, `expires_at=null` và xóa dòng lịch sử trạng thái phát sinh khi smoke): bấm **Xem trước** mở modal “Xem trước như khách” (hiển thị tiêu đề/giá/vị trí/mô tả, hotline `0947 92 43 43`, link công khai, không có ghi chú nội bộ); bấm **Sửa tin** điều hướng `/admin/properties?edit=<id>` và mở modal “Chỉnh sửa bất động sản” đúng tin; bấm **Gửi duyệt** gọi `POST /api/properties/{id}/submit`, hiện thông báo “Đã gửi duyệt tin …”, trạng thái cập nhật sang “Đang đăng” (super_admin được auto-approve theo chính sách) và nút Gửi duyệt ẩn đi.
+- **Kiểm tra hotline/tên miền**: grep runtime không còn hotline phụ `0984 755 258`/`0984755258` (chỉ còn fixture có chủ đích trong `backend/tests/test_local_qa_fixes.py`) và không hard-code tên miền trong code runtime; dữ liệu mô tả cũ trong DB local có thể còn số cũ do nội dung seed, không phải code.
+- Chưa chạy đối chiếu với nguồn BĐS thật/DB thật vì chưa được cấp URL/token và chưa mở Cổng 3; các test dùng fixture HTTP/SQLite giả lập.
+
+### 11.5 Khoảng trống / cần duyệt ở Cổng 3
+
+- Chưa deploy CMS lên staging/VPS, chưa chạy `reconcile_bds_source.py` với dữ liệu thật (cần duyệt Cổng 3, dữ liệu che/mask), chưa đồng bộ theo chiều nào.
+- Chưa đổi nginx/DNS/tên miền sang `nhadatnamdanang.vn`; khi có tên miền mới cần cấu hình env và lập redirect map URL cũ trước khi đổi, có duyệt riêng.
+- Chưa đối chiếu traffic/lead/revenue thực tế trên mẫu event thật và chưa có số liệu “doanh thu/1000 lượt xem” thật để kết luận — không bịa số liệu.
+- Dữ liệu mô tả/tin cũ trong DB thật nếu còn hotline cũ cần chủ dữ liệu duyệt kế hoạch cập nhật dữ liệu; không tự sửa dữ liệu production.
+- Chưa commit/push (chờ yêu cầu); chưa chạy production migration/backup; CinnamonGo không bị tác động.
+
+## 12. Full local (2026-12-16)
+
+Phạm vi: hoàn thiện và kiểm chứng mọi phần có thể làm **hoàn toàn ở local** (chuẩn bị artefact, drill backup/restore, chạy production-like và smoke toàn bộ trang). Không deploy production, không đổi nginx/DNS/tên miền, không sửa database production, không commit/push. CinnamonGo không bị tác động.
+
+### 12.1 Bổ sung / sửa lỗi phát sinh khi smoke local
+
+- **Lead Magnet nội dung**: thêm endpoint admin `GET /api/lead-magnet-content` (metadata), public `GET /api/public/lead-magnets` và `GET /api/public/lead-magnets/{slug}/content?token=...` (thiếu/sai token trả 403 `requires_form`); nội dung tĩnh từ `backend/app/services/lead_magnet_content.json`; ghi `LeadEvent` (`download_report` / `ebook_download`) khi mở khóa thành công. Sửa `LeadMagnetContentAdmin.tsx` dùng `apiRequest` có header Authorization (trước đó gọi `fetch` trần nên 401).
+- **Automations**: thêm `GET /api/automations`, `POST /api/automations/{task_id}/toggle`, `POST /api/automations/run-demo`; trạng thái lưu trong `core.settings` (`key='automations'`), mặc định 3 tác vụ tắt; chỉ mô phỏng, không tự đăng/gửi ra ngoài; có audit log.
+- **Track view**: `POST /api/public/track-view` với `{type:'site'}` trước đây 404 khi không có property; nay ghi `AnalyticsEvent` loại `page_view` (site_key `bds`) và trả `{tracked: true}`; nhánh property giữ nguyên (property không tồn tại vẫn 404).
+- **Ảnh BĐS không có ảnh**: `src/utils/propertyImage.ts` chỉ gọi `/property-images/{id}/{index}.jpg` khi BĐS thật sự có ảnh nhúng, tránh 404 ảnh fallback trên trang chủ; BĐS có ảnh vẫn tải qua route ảnh như cũ.
+- Test mới: `backend/tests/test_local_full_endpoints.py` (3 test: lead magnet, automations, track-view site) và `backend/tests/test_local_full_artifacts.py` (3 test: redirect map khớp app, 301 đầy đủ, template không hard-code tên miền/secret thật).
+
+### 12.2 Artefact chuẩn bị sẵn (chỉ local, placeholder)
+
+Tất cả nằm trong `deploy/`, dùng placeholder `<...>`, không chứa tên miền thật hay secret thật:
+
+- `deploy/env/ecosystem-cms.env.example` — mẫu biến môi trường (`PORT`, `DATABASE_URL`, `AUTH_SECRET`, `TOKEN_ENCRYPTION_KEY`, `IP_HASH_SALT`, `DEDUPE_HASH_SALT`, `APP_URL`, `SITE_URL`, `SITE_DOMAIN`, `CORS_ORIGINS`, `BRAND_NAME`, `HOTLINE`, `ZALO_URL`, `TRUST_PROXY_HOPS`, `MEDIA_ROOT`, các biến `BDS_SOURCE_*` tùy chọn, email tùy chọn...).
+- `deploy/systemd/ecosystem-cms.service.template` — unit systemd chạy uvicorn `127.0.0.1:${PORT}` từ venv, đọc `EnvironmentFile`.
+- `deploy/nginx/ecosystem-cms.conf.template` — vhost tên miền mới (HTTP→HTTPS, TLS placeholder, reverse proxy kèm forwarded headers).
+- `deploy/nginx/old-domain-redirect.conf.template` — chuyển hướng 301 toàn bộ path tên miền cũ sang tên miền mới.
+- `deploy/scripts/rollback_nginx.sh.template` — khôi phục cấu hình nginx đã backup + `nginx -t` + reload; từ chối chạy nếu còn placeholder; đã kiểm tra `bash -n`.
+- `deploy/redirects/path-redirects.json` — redirect map path do `backend/scripts/export_redirect_map.py` sinh từ `backend/app/routers/seo.py` (schema `cms-path-redirects-v1`, 18 mục: 8 hardcoded + 10 pillar, tất cả 301).
+- `deploy/README.md` — danh mục artefact, trạng thái local-only, thứ tự triển khai khi được duyệt, rollback mục tiêu < 5 phút, lưu ý redirect/tên miền.
+
+Kiểm chứng tự động: redirect map xuất ra khớp hoàn toàn `ALL_REDIRECTS` của app, không tự chuyển chính nó, không có chuỗi redirect; mọi path nguồn trả 301 đúng đích; không có file nào trong `deploy/` chứa tên miền thật hoặc secret.
+
+### 12.3 Bằng chứng kiểm thử local
+
+- **Test suite**: `pytest -q backend/tests` → **165 passed**, 1 warning (29.45s).
+- **Frontend build**: `npm run build` thành công (Vite 6.4.6, `dist/` mới; lưu ý backend cache `index.html` trong `_TEMPLATE_CACHE` nên phải restart API sau khi build lại).
+- **Production-like local** (`ENV=production`, static `dist` + API chung `127.0.0.1:3102`, DB local; dev API `127.0.0.1:3101` và Vite `127.0.0.1:5173` vẫn chạy):
+  - **131 URL public** lấy từ sitemap đều trả **200** HTML có `<title>` SSR (`<title data-seo-ssr="1">`); toàn bộ **56 route admin/auth** trả 200 shell SPA.
+  - **Smoke trình duyệt SPA** toàn bộ menu admin + SEO + agent trên 3102: các trang lõi (danh mục BĐS, khách hàng, lead, sale, cài đặt, SEO...) render dữ liệu, không có lỗi console/network nghiêm trọng; trang chủ sạch lỗi sau 2 sửa trên; trang chi tiết BĐS tải ảnh bình thường.
+  - **Lead Magnet admin**: mở `/admin/lead-magnet-content`, hiển thị đủ 43 mục báo cáo / 19 mục playbook, console sạch; **public** `/tai-lieu-dau-tu`: gửi form mở khóa nhận nội dung báo cáo, ghi nhận event; dữ liệu lead smoke local đã được dọn sạch (xóa 3 `lead_events` + 1 `leads`, `core.settings` automations xóa để về mặc định).
+  - **Automations**: bật/tắt tác vụ và chạy thử `run-demo` hoạt động, có audit log; đã khôi phục trạng thái mặc định (3 tác vụ tắt).
+  - **Khoảng trống ngoài MVP (ghi nhận, không mở rộng phạm vi)**: một số màn agent/AI/content/inbox/posts gọi endpoint nền tảng agent cũ (`/api/agent/*`, `/api/executive/snapshot`, `/api/social/*`, `/api/planning/*`, `/api/knowledge/*`, `/api/decision-center/*`, `/api/marketing-org/*`, `/api/ai-gateway/*`...) chưa được port nên trả 404 và UI hiện khung lỗi “Not found Thử lại” hoặc dữ liệu rỗng có xử lý mềm. Đây là khoảng trống đã biết, cần quyết định riêng nếu muốn port nền tảng agent.
+  - **Hồ sơ broker của chủ tin**: trang chi tiết BĐS gọi `/api/public/agents/<slug>` cho tác giả là role `owner` bị 404 do quy tắc công khai hiện hành/legacy loại role quản trị khỏi hồ sơ môi giới; frontend đã bắt lỗi và fallback — hành vi đúng như thiết kế, không sửa.
+- **Backup/restore drill local**: dump `/Users/linhnguyen21/workspace/backups/ecosystem-cms-local/cms-20261216-071312.dump` (88M, sha256 `32ee552435c6b893c5366db06ba8242614b0dd95d1087093beedcd91fccbcf62`); restore thử vào DB tạm khớp số dòng cả 43 bảng.
+- **Đối chiếu adapter masked local**: `/Users/linhnguyen21/workspace/backups/ecosystem-cms-local/reconcile-local-masked.json` → `ok: true`, 0 blocker, 2 cảnh báo (`properties: dùng nguồn công khai thay thế`, `properties: CMS có thêm 2 bản ghi không có ở nguồn`), không lộ dữ liệu nhạy cảm.
+- **Baseline DB local sau dọn dẹp**: properties 38, crm_customers 25, leads 13, articles 9, users 7 (analytics events tăng do event smoke local, không phải dữ liệu nguồn).
+- **Server local đang chạy**: dev API `127.0.0.1:3101`, production-like `127.0.0.1:3102`, Vite `127.0.0.1:5173` (log `/tmp/ecosystem-cms-local-uvicorn.log`, `/tmp/ecosystem-cms-local-prodlike.log`).
+
+### 12.4 Chưa làm / chờ duyệt Cổng 3
+
+- Chưa deploy lên VPS/staging, chưa sửa nginx/DNS/tên miền, chưa backup ra ngoài VPS thật, chưa chạy adapter/đồng bộ với dữ liệu thật, chưa đổi bất kỳ thứ gì trên production, chưa commit/push.
+- Khi được duyệt Cổng 3: dùng các template trong `deploy/` với giá trị thật qua env, chạy backup ngoài VPS + restore test, xác nhận redirect map 18 path + redirect tên miền cũ, rồi mới cutover; rollback theo `deploy/README.md`.
+
+## 13. CMS dịch vụ (local, tạm bằng IP — 2026-12-16)
+
+Phạm vi: hoàn thiện CMS dịch vụ chạy local (dev `127.0.0.1:3101`, production-like `127.0.0.1:3102`, Vite `127.0.0.1:5173`). **Chưa deploy production, chưa đổi tên miền/nginx/DNS, chưa sửa database production, chưa commit/push; CinnamonGo không bị tác động.** BĐS vẫn là dịch vụ mũi nhọn; tên miền trong DB local vẫn là `https://bdsdanang.site` (chưa đổi sang `nhadatnamdanang.vn`).
+
+### 13.1 Backend đã bổ sung
+
+- `services_registry.py`: registry `bds` (flagship, active), `varena`, `iqkids`, `farm` (satellite, planned); chuẩn hóa `domain`, `admin_url`, `service_key`, `admin_enabled` (StrictBool), `status`, `kind`, `hotline`, `notes`.
+- `services/service_cms.py`: sự kiện đo lường dùng chung (page view, CTA click, utility use, affiliate click, lead/contact; kênh traffic, thiết bị, trang đích, nội dung) lưu trong `core.settings` dạng JSON, không cần migration; tách rõ **real / sample / not_connected** (event mẫu `meta.seeded`/`meta.sample`/`utm_source=dev-seed` chỉ tăng bucket sample, không cộng vào views/actions/affiliate/lead thật). Dashboard tổng + dashboard từng dịch vụ, báo cáo theo `day/week/service/channel/source/device/content/utility/affiliate_link/page`, health check (online/offline, response_ms, last_error, disk/memory/load/cpu, log nếu cấu hình `CMS_LOG_FILE`).
+- `services/content_plan.py`: kế hoạch thử nghiệm 14 ngày (12 mục mặc định, `2026-12-16` → `2026-12-30`) gồm trạng thái đăng, nguồn phân phối, metrics, `metrics_source` (`not_connected/sample/manual/analytics`), quyết định `keep/fix/stop`.
+- `services/satellite_articles.py` + mẫu bài vệ tinh (V-Arena, IQ Kids, Nông Sản Xanh): mỗi bài 1–3 link ngữ cảnh về BĐS có UTM (`utm_source=<service>&utm_medium=satellite&utm_campaign=...&utm_content=<slug>`), link nội bộ trong dịch vụ trước link BĐS, link affiliate tách riêng `rel="sponsored nofollow"`, kiểm tra hidden/sitewide/footer/sidebar, độ dài nội dung, trùng lặp shingle Jaccard, canonical/sitemap/robots.
+- Affiliate: metadata sản phẩm/link theo dịch vụ (`service_key`, `position`, ghi chú hoa hồng, doanh thu); bắt buộc `revenue_evidence` khi ghi `revenue_amount`, hiển thị `revenue_recorded` / `needs_evidence` / `not_recorded`; redirect `/a/{slug}` ghi nhận click.
+- Router `service_cms.py` + `satellite.py` đăng ký trước router `seo.py` (catch-all `/{full_path:path}`); toàn bộ API `/api/service-cms/*` yêu cầu scope `settings.system` + audit khi sửa cấu hình.
+
+### 13.2 Frontend đã bổ sung
+
+- Menu chính: `Tổng quan dịch vụ` (dashboard tổng) và nhóm **Dịch vụ** dạng accordion gồm **BĐS**, **V-Arena**, **Nông Sản Xanh**, **IQ Kids**; thêm `Báo cáo dịch vụ`, `Kế hoạch 14 ngày`, `Bài vệ tinh`, `Affiliate`.
+- Đã bỏ các mục lead/tin đăng khỏi menu CMS chung và bỏ nút `Đăng tin` nhanh ở sidebar/header; không còn link `/dang-tin` trong shell CMS.
+- Trang mới: `ServiceCmsPage` (tổng quan + 4 dashboard, form cấu hình dịch vụ có URL + bật/tắt nút sang quản trị riêng, health), `ServiceReportsPage` (lọc ngày/dịch vụ/nhóm/kênh, bảng KPI + nhãn dữ liệu thật/mẫu/chưa nối), `ContentPlanPage` (sửa trạng thái, nguồn phân phối, metrics, quyết định), `SatelliteArticlesPage` (hiển thị link nội bộ/BĐS/UTM/affiliate/lỗi kiểm tra), mở rộng `AffiliateAdminPage` (dịch vụ, vị trí, ghi chú hoa hồng/doanh thu, evidence, lọc click theo dịch vụ).
+- `tabPaths.ts` thêm map `/admin/services/{bds,varena,iqkids,farm}`; `main.tsx` thêm route lồng `/admin/services/:serviceKey`; `SiteProductsPage` khi lưu config merge giữ field hiện có.
+
+### 13.3 Bằng chứng kiểm thử local
+
+- **Backend test**: `python -m pytest -q` (venv dùng chung) → **172 passed**, 1 warning (34.12s), gồm test phân quyền `settings.system`, đo lường sự kiện, affiliate click + revenue evidence, cấu hình dịch vụ, báo cáo, content plan, satellite validator.
+- **Frontend**: `npm run build` thành công (Vite 6.4.6); `npm run typecheck` chỉ còn lỗi có sẵn từ trước (`server/ai/prompts/contentValidator.ts`, `vite.config.ts` thiếu type Node), không phát sinh lỗi mới.
+- **Smoke API local có xác thực** (token admin local, không in secret):
+  - `/api/service-cms/overview` trả 4 dịch vụ: `bds` data_status `real`, `varena/iqkids/farm` data_status `not_connected`.
+  - `/api/service-cms/health`: CMS `online`, DB `ok`; `disk.free_gb=13.46` (5.9%), `memory.used_mb=16827.1/24576` (68.5%), `load_avg=[2.47,2.58,2.44]`, `cpu_count=10`; log `available=false` (chưa cấu hình `CMS_LOG_FILE`). Đây là số liệu **máy local**, không phải VPS production. Dịch vụ: `bds` `not_checked`, 3 dịch vụ còn lại `not_connected` (chưa có domain/URL).
+  - `/api/service-cms/satellite/articles`: tổng 3 bài, hợp lệ 3, 0 lỗi; mỗi bài 2 link BĐS + 2 link nội bộ + 0 affiliate.
+  - `/api/service-cms/content-plan`: 12 mục, kỳ `2026-12-16` → `2026-12-30`.
+- **Smoke trình duyệt SPA local** (`http://localhost:5173`, build dev, phiên admin local):
+  - Đăng nhập admin local, menu hiển thị `Tổng quan dịch vụ`, nhóm `Dịch vụ` với 4 submenu; không còn mục lead/tin đăng hay link đăng tin nhanh.
+  - Mở đúng cả 4 dashboard `/admin/services/bds`, `/admin/services/varena`, `/admin/services/iqkids`, `/admin/services/farm`: BĐS hiển thị **109 sự kiện thật, 4 sự kiện mẫu tách riêng** (32 lượt xem, 77 tương tác, 6 dùng tiện ích, 1 affiliate click, 2 lead); 3 dịch vụ vệ tinh hiển thị `Chưa nối dữ liệu`.
+  - Cấu hình nút `Quản trị riêng` cho BĐS qua UI: nhập URL `http://127.0.0.1:3102/admin/properties`, bật `on`, lưu → toast thành công, nút thành link đúng URL; sau đó **đã khôi phục** về tắt/trống để không để lại cấu hình thử.
+  - Các trang `Báo cáo dịch vụ`, `Kế hoạch 14 ngày`, `Bài vệ tinh`, `Affiliate`, `Sản phẩm vệ tinh`, `Nhật ký hoạt động`, `Tổng quan dịch vụ` render dữ liệu, không lỗi console; log audit ghi nhận thay đổi cấu hình dịch vụ.
+  - Viewport hẹp 524px: không tràn ngang (`scrollWidth` = viewport); console chỉ có log Vite/React DevTools.
+- **Production-like 3102**: `/api/health` và `/admin/dashboard` trả 200; serve asset build mới (`ServiceCmsPage`, `ServiceReportsPage`, `ContentPlanPage`, `SatelliteArticlesPage`).
+- **Backup/restore local**: dump `/Users/linhnguyen21/workspace/backups/ecosystem-cms-local/cms-20261216-071312.dump` (88M, sha256 `32ee552435c6b893c5366db06ba8242614b0dd95d1087093beedcd91fccbcf62`); drill restore vào DB tạm đã khớp 43 bảng (mục 12.3). Không chạy backup/restore trên production.
+
+### 13.4 Chưa làm / giới hạn / việc cần duyệt riêng
+
+- CMS chung mới dựng và smoke **local**, chạy tạm bằng IP; **chưa deploy lên VPS**, chưa nối dữ liệu thật của V-Arena/IQ Kids/Nông Sản Xanh, chưa nối đo lường/sitemap/robots của các dịch vụ vệ tinh, chưa có bài thật nào được publish.
+- Dữ liệu BĐS local là dữ liệu local (có event thật từ smoke local và 4 event mẫu seeded); sản phẩm/link affiliate hiện là dữ liệu demo/local; doanh thu chỉ ghi khi có `revenue_evidence` thật.
+- Chưa kiểm tra health probe thực tế tới domain ngoài; health chỉ gọi khi bấm kiểm tra. Log đọc an toàn cần cấu hình `CMS_LOG_FILE` khi triển khai.
+- **Cần duyệt riêng trước khi triển khai/đổi miền**: deploy CMS lên VPS; tạo DNS/TLS/vhost; áp dụng redirect 301 (map 18 path + tên miền cũ); cập nhật canonical/sitemap/robots theo miền mới `nhadatnamdanang.vn`; backup production và diễn tập restore; cấu hình env/secret thật (không dùng giá trị local); nối sự kiện đo lường + admin URL cho từng dịch vụ; xuất bản nội dung/bài vệ tinh; bất kỳ thay đổi nào với production hoặc CinnamonGo (CinnamonGo phải giữ nguyên).
+- Server local vẫn đang chạy để người dùng smoke: dev API `127.0.0.1:3101`, production-like `127.0.0.1:3102`, Vite `127.0.0.1:5173`.
+
+## 14. Staging CMS bằng IP + đo lường thật BĐS + kho deal/affiliate vệ tinh + nội dung nháp (2026-12-16)
+
+Phạm vi đã làm trong đợt này: deploy CMS staging lên VPS bằng IP riêng (`http://112.213.87.124:3180`), không đổi DNS/TLS/nginx/canonical/sitemap/robots/redirect của BĐS production, không sửa database production, CinnamonGo không bị tác động. Tên miền BĐS đang chạy thật là **bdsnamdanang.vn** (`bdsdanang.site` đã 301 per-URL); không chuyển sang `nhadatnamdanang.vn` trong đợt này. CMS chạy tạm bằng IP, chưa có tên miền chính thức.
+
+### 14.1 Nhánh/commit và deploy staging
+
+- Nhánh: `feature/cms-staging-20261216` (đã push lên remote); commit đo lường `661149f`, kho deal `15d2d25`, nội dung nháp/duyệt `3c28743`.
+- VPS: `112.213.87.124`, thư mục `/var/www/ecosystem-cms`, systemd `ecosystem-cms-staging` lắng nghe `0.0.0.0:3180`; env server `/etc/ecosystem-cms/ecosystem-cms.env` (chmod 600, không nằm trong Git/không in ra báo cáo); log `/var/log/ecosystem-cms/app.log`; PostgreSQL staging `ecosystem_cms_staging` (alembic `0001_baseline`).
+- Deploy bằng tar loại trừ `.git/node_modules/__pycache__/._*`; sau khi giải nén đã xóa `._*`, `chown -R ecosystem-cms:ecosystem-cms`, restart service. Không sửa cấu hình nginx production.
+- Tài liệu vận hành/deploy vẫn dùng placeholder cho tên miền; tên miền thật chỉ cấu hình qua env/DB.
+
+### 14.2 Đo lường thật BĐS vào CMS
+
+- Endpoint public `/api/public/track-view` và `/api/public/events` (cùng `/api/public/leads/event`, tiện ích, `/a/{slug}`) ghi `AnalyticsEvent` kèm `site_key`, thiết bị, referrer, UTM, landing page, nội dung, property/affiliate; hash IP + loại bỏ PII; event mẫu (`meta.seeded`/`meta.sample`/`utm_source=dev-seed`) tách bucket sample, không cộng vào số thật.
+- Frontend CMS (trang BĐS/leadGen) gọi tracking endpoint; khi chạy trên staging IP thì ghi vào DB staging. Trang BĐS production `bdsnamdanang.vn` **chưa được sửa/trỏ** sang staging trong đợt này.
+- Dashboard/`api/service-cms/reports` tách `real_events`/`sample_events`, views, CTA clicks, call clicks, affiliate clicks, kênh traffic, top CTA, landing/content.
+- Smoke staging: trước smoke `affiliate_clicks=1, real_events=8`; sau khi bấm thử link deal smoke tăng `affiliate_clicks=2, real_events=9` (đây là event smoke staging, không phải traffic thật từ production).
+
+### 14.3 Kho deal Shopee + affiliate vệ tinh
+
+- `services/deal_vault.py` + `routers/deal_vault.py`: lưu trong `core.settings` key `deal_vault_v1` (deals/history/carts/assignments/meta.version), không cần migration; tự tạo/cập nhật `AffiliateLink` theo deal để dashboard đếm click.
+- Provider: Shopee Affiliate Open API (`SHOPEE_AFFILIATE_APP_ID`, `SHOPEE_AFFILIATE_SECRET`, endpoint `SHOPEE_AFFILIATE_ENDPOINT` mặc định GraphQL) có probe đọc an toàn; ACCESSTRADE (`ACCESSTRADE_API_KEY`, `ACCESSTRADE_PUBLISHER_ID`, `ACCESSTRADE_CAMPAIGN_APPROVED`, `ACCESSTRADE_FEED_URL`) chờ duyệt chiến dịch; nhập thủ công luôn dùng được.
+- Trạng thái staging: `shopee` = `waiting_credentials` thiếu `SHOPEE_AFFILIATE_APP_ID/SECRET`; `accesstrade` = `waiting_credentials` thiếu `ACCESSTRADE_API_KEY/PUBLISHER_ID`; probe Shopee báo `waiting_credentials`, không gọi ra ngoài; chưa tạo deal tự động nào.
+- Kho deal: chuẩn hóa item (bắt buộc product/shop/name/link/giá thật), dedupe theo hash service+source+product+shop, lịch sử thay đổi, tính điểm 0–100 kèm lý do, ẩn tự động khi tắt/link lỗi/hết hàng/hết ưu đãi/quá 168h, cảnh báo; bộ lọc danh mục/từ khóa/giảm giá/hoa hồng/giá/lượt bán/đánh giá/loại shop/còn hàng/sắp hết hạn/sắp xếp; hoa hồng ước tính chỉ khi dữ liệu thật đủ.
+- Giỏ/vị trí: mã vị trí `bds:trang-chinh`, `varena:ket-qua-cong-cu`, `iqkids:cuoi-bai`, `nongsan:trang-chinh` (và mẫu trong bài/sidebar/sticky-mobile); mỗi vị trí chỉ 1 lịch hoạt động trùng giờ (chống 409), bật/tắt, đổi giỏ theo khung giờ; giỏ không xóa khi còn gán.
+- Widget/API: `GET /api/public/deal-widget?placement=...` cache `max-age=60`, ETag + 304; `GET /go/deal/{id}` ghi `affiliate_click` rồi 302 sang link thật kèm tag `ec_service/ec_placement/ec_cart/ec_deal/ec_product/ec_page`; `GET /widgets/deal-widget.js` script nhẹ; card có `rel="sponsored nofollow noopener"`, `target="_blank"`, disclosure affiliate rõ ràng, empty state an toàn.
+- CMS UI mới: menu `Kho deal & vị trí` (`DealVaultPage`) gồm trạng thái provider/probe/sync, nhập thủ công, bộ lọc, danh sách deal/điểm/lý do/cảnh báo, quản lý giỏ + thứ tự + ghi chú + lịch, gán vị trí, xem trước trang vệ tinh mô phỏng + mã nhúng.
+- Smoke staging: API nhập 1 deal **SMOKE TEST** (nhãn rõ không phải deal thật, link `example.com`) → tạo giỏ/vị trí → widget 200 có item + disclosure, `If-None-Match` trả 304 → `/go/deal/...` trả 302 kèm tag, dashboard affiliate_clicks +1; sau smoke đã **tắt deal, xóa lịch gán và giỏ**, widget về empty state `no_active_cart`. Không có dữ liệu sản phẩm/giá/hoa hồng/link Shopee thật nào được bịa.
+
+### 14.4 Bài vệ tinh + kế hoạch 14 ngày dạng nháp
+
+- 3 bài vệ tinh (V-Arena, IQ Kids, Nông Sản Xanh) đánh dấu `approval_status: pending`, `approval_note` nháp chờ duyệt chính xác từng chữ, `robots: noindex,nofollow`, `sitemap: false`; public API/sitemap chỉ trả bài `approved` nên hiện công khai rỗng, chi tiết trả 404.
+- Mỗi bài có 1–2 link ngữ cảnh về BĐS (đường dẫn nội bộ thuộc danh sách trang BĐS cho phép, render ra URL đầy đủ theo miền BĐS cấu hình), UTM `utm_source=<service>&utm_medium=satellite&utm_campaign=<service>_14d&utm_content=<slug>`, anchor tự nhiên đa dạng, có đoạn ngữ cảnh; không footer/sidebar/sitewide, không link ẩn, không nhồi anchor 1 từ, thân bài đủ dài, kiểm tra trùng lặp shingle.
+- Kế hoạch 14 ngày (12 mục dịch vụ BĐS/V-Arena/IQ Kids/Nông Sản Xanh) mặc định trạng thái `draft`, `approval_status: pending`, `metrics_source: not_connected`; đích BĐS gắn UTM `utm_source=<service>&utm_medium=content_plan&utm_campaign=content_14d&utm_content=<id>`. API chặn đánh dấu `published` nếu chưa `approval_status=approved`.
+- UI `Kế hoạch 14 ngày` hiển thị badge duyệt và cho chọn trạng thái duyệt; `Bài vệ tinh` hiển thị badge nháp chờ duyệt/đã duyệt, robots/sitemap.
+
+### 14.5 Bằng chứng kiểm thử cuối
+
+- Backend: `pytest -q backend/tests` → **181 passed**, 1 warning (33.49s), gồm test mới cho kho deal, widget/ETag/click, đo lường BĐS, chặn nội dung chưa duyệt và UTM kế hoạch.
+- Frontend: `npm run build` thành công (Vite 6.4.6), có chunk `DealVaultPage`, `ContentPlanPage`, `SatelliteArticlesPage`; staging serve đúng các chunk mới (HTTP 200).
+- Staging smoke (IP `http://112.213.87.124:3180`): `/healthz`, `/readyz`, `/`, `/admin`, `/api/health` = 200; widget 4 vị trí đều empty state `no_active_cart`; RBAC các API admin không token = 401; satellite public `[]`; content plan 12 mục `draft/pending`; provider waiting_credentials; health CMS `online`, DB `ok`.
+- Tài nguyên VPS thật tại thời điểm smoke: disk `/` 4.3G trống (78% đã dùng; API ghi 4.27GB/21.8% trống), RAM tổng 1976MB, còn trống ~658–668MB (dùng 66.2%), 1 CPU, load average `0.13 / 0.10 / 0.09`.
+- Backup staging: `/root/backups/ecosystem-cms-staging/prechange-20261216-085656/` (state + system-config trước deploy), `prechange-20261216-0914-code.tgz` (code trước deploy mới); dump DB staging `/root/backups/ecosystem-cms-staging/staging-db-20261216-0916.dump` (89K, sha256 `5df78862eb95176993f8a05b684fc6bcf081dfef0e4674fca865b8c600cc1742`), đã copy ra ngoài VPS tại `/Users/linhnguyen21/workspace/backups/ecosystem-cms-staging/`; drill restore vào DB tạm `ecosystem_cms_staging_restore_check` khớp **44 bảng, 1 user**, sau đó đã xóa DB tạm.
+- Rollback nhanh: giải nén `prechange-20261216-0914-code.tgz` vào `/var/www/ecosystem-cms`, `chown -R ecosystem-cms:ecosystem-cms`, `systemctl restart ecosystem-cms-staging`; nếu cần khôi phục dữ liệu staging dùng dump trên. Không đụng production/nginx/DNS.
+- Backup local trước đó vẫn giữ: `/Users/linhnguyen21/workspace/backups/ecosystem-cms-local/cms-20261216-071312.dump` (88M) và drill local 43 bảng (mục 12.3).
+
+### 14.6 Báo cáo ba cột (thật đã nối / mẫu-demo / chưa nối-chờ quyền)
+
+| Thật đã nối (staging CMS bằng IP) | Mẫu-demo / nháp (không tính là thật) | Chưa nối / chờ quyền hoặc chờ duyệt |
+| --- | --- | --- |
+| CMS staging chạy systemd cổng 3180, health DB ok, RBAC admin 401/403, audit log; 4 dashboard dịch vụ; báo cáo kênh/nguồn; đo lường `/api/public/track-view`, `/api/public/events`, tiện ích, affiliate `/a/{slug}` ghi `AnalyticsEvent` tách real/sample; kho deal nhập thủ công, dedupe/lịch sử/ẩn tự động/lọc/điểm, giỏ + lịch vị trí chống trùng, widget API ETag/304 + JS + empty state, `/go/deal/{id}` 302 gắn tag và cộng affiliate_click; CMS UI mới cho kho deal, kế hoạch, bài vệ tinh; backup staging + dump + restore drill 44 bảng. | 3 bài vệ tinh đang là **nháp chờ duyệt** (`pending`, noindex, không public/sitemap); kế hoạch 14 ngày 12 mục **draft/pending**, metrics `not_connected`; 1 deal **SMOKE TEST** đã tắt và xóa giỏ/lịch gán sau smoke (vẫn còn bản ghi deal tắt trong kho staging, link auto `example.com`); 1 click smoke trong analytics staging (real_events 8→9, affiliate_clicks 1→2); event mẫu/seed tách riêng bucket sample; dữ liệu demo/local không trộn vào số thật. | Trang BĐS production `bdsnamdanang.vn` chưa được sửa/trỏ để gửi sự kiện về CMS staging; chưa deploy production, chưa đổi DNS/TLS/nginx/canonical/sitemap/robots/redirect; chưa có tên miền CMS chính thức; Shopee Affiliate Open API thiếu `SHOPEE_AFFILIATE_APP_ID/SECRET` (probe không gọi ngoài); ACCESSTRADE thiếu `ACCESSTRADE_API_KEY/PUBLISHER_ID` và chưa có chiến dịch được duyệt; chưa có sản phẩm/giá/hoa hồng/doanh số/đánh giá/link Shopee thật hay auto-sync; V-Arena/IQ Kids/Nông Sản Xanh chưa nối admin/đo lường thật; chưa xuất bản bài vệ tinh/nội dung thật (chờ duyệt chính xác từng chữ). |
+
+**Dừng tại đây chờ duyệt riêng** trước khi: xuất bản nội dung thật/bài vệ tinh, nối đo lường thật từ `bdsnamdanang.vn` sang CMS, nối admin/đo lường các dịch vụ vệ tinh khác, cấp credential Shopee/ACCESSTRADE, đổi DNS/domain/nginx production, sửa database production, hoặc mở CMS trên tên miền chính thức.
+
+
+## 15. Đợt cắt gọn và sửa sai CMS staging (2026-12-16, tiếp theo kiểm tra chỉ đọc)
+
+Phạm vi: chỉ sửa CMS staging bằng IP `http://112.213.87.124:3180` và code nhánh `feature/cms-staging-20261216`; không deploy production, không đổi DNS/domain/nginx/canonical/sitemap/robots/redirect của `bdsnamdanang.vn`, không sửa DB production BĐS, không đụng CinnamonGo, không publish nội dung thật. Đây là đợt cắt gọn/sửa sai, không thêm tính năng.
+
+### 15.1 Backup và baseline trước khi sửa
+
+- Timestamp backup: `cut-20261216-102642`. Trên VPS: `/root/backups/ecosystem-cms-staging/cut-20261216-102642/` gồm `code.tgz`, `staging-db.dump`, `env.backup` (env không được đọc/in ra, không nằm trong Git). Bản ngoài VPS: `/Users/linhnguyen21/workspace/backups/ecosystem-cms-staging/cut-20261216-102642/` gồm `code.tgz`, `staging-db.dump`, `local-code.tgz`.
+- Baseline menu 19 mục gồm nhiều màn BĐS cũ (Lead/CRM/Sales/tin đăng/token/VIP/Pillar/Cluster/Integrations/AI Agent/SEO Posts/Categories/Tags/Team/Phân quyền & Gói...). Baseline overview báo `real=20`, `sample=1`; top kênh là host staging `112.213.87.124:3180`; kế hoạch mặc định 12 mục có tiêu chí lead/order và link BĐS gượng ép; kho deal 1 deal `[SMOKE TEST]` link `example.com`; 3 bài vệ tinh còn link BĐS không phù hợp (chi phí sinh hoạt/đi chợ, chọn khu dân cư, sân cầu lông).
+
+### 15.2 Kết quả cắt/sửa chính
+
+- **Menu & màn chung**: cắt còn `Tổng quan dịch vụ`, `Dịch vụ` (đúng thứ tự BĐS, V-Arena, Nông Sản Xanh, IQ Kids), `Báo cáo dịch vụ`, `Kế hoạch 14 ngày`, `Bài vệ tinh`, `Kho deal & vị trí`; nhóm quản trị gồm `Người dùng & quyền` (gộp Team + Phân quyền & Gói + Users, bỏ hồ sơ môi giới/ví/gói), `Nhật ký hoạt động`, `Cấu hình hệ thống`. Route cũ bị bỏ (ví dụ `/admin/leads`, `/admin/affiliate`) chuyển an toàn về `/admin/dashboard`; không còn màn Not found/trắng.
+- **Phân loại dữ liệu**: `services/analytics.py` phân loại `real`/`sample`/`smoke` theo marker (`seeded`, `dev-seed`, `smoke`, `staging`, `test`, `qa`, `/mau-staging`, host staging `112.213.87.124`/`:3180`/localhost/127.0.0.1). KPI/kênh/nguồn/click affiliate chỉ tính `real`; event `call_click`/lead cũ không còn là KPI dùng chung. Cùng chuẩn hóa kênh/nguồn, bỏ host/tag test khỏi kênh, gộp tiện ích vay `loan`/`tinh_lai_vay` → `tinh-lai-vay`, loại `/mau-staging`, CTA lạ. Hiển thị thời gian theo `Asia/Saigon` dạng `HH:mm dd/mm/yyyy`, không in ISO UTC thô/micro giây trên UI.
+- **Số liệu trước → sau trên staging (30 ngày)**: DB có 21 event (1 `call_click` bị loại theo thiết kế vì là KPI liên hệ cũ) → trước sửa UI báo **20 sự kiện thật** (sai do gộp nhầm session `smoke-bds-*`, `staging_smoke`, referrer host staging...); sau sửa báo **0 sự kiện thật, 19 smoke + 1 mẫu bị loại khỏi KPI/kênh/click affiliate**; `total_deals=1` là deal kiểm thử (`real_deals=0, test_deals=1`), `total_carts=0, total_assignments=0`.
+- **Dashboard/đội ngũ vận hành**: overview chỉ KPI tổng + thẻ 4 dịch vụ có nút `Quản trị riêng` (BĐS hiển thị đúng `bdsnamdanang.vn`; URL quản trị riêng chưa cấu hình nên nút tắt kèm lý do `Chưa cấu hình URL quản trị riêng`, không tự bịa URL). 3 dịch vụ chưa nối dữ liệu hiển thị màn gọn `Chưa nối dữ liệu` + checklist quản trị riêng/đo lường/affiliate/sức khỏe + nút cấu hình, không dashboard số 0. Báo cáo chi tiết chỉ ở `Báo cáo dịch vụ`, có định nghĩa kênh/nguồn và bộ lọc kênh theo giá trị thật đã chuẩn hóa; bảng rỗng ghi rõ chưa nối dữ liệu thay vì số 0 giả.
+- **Kho deal/affiliate**: gộp luồng `Kho deal → Giỏ → Vị trí → Xem trước/mã nhúng → Đếm click`; bỏ menu Affiliate CRUD riêng; deal kiểm thử gắn nhãn, bị backend/UI chặn khỏi giỏ thật/widget/KPI; click thật lấy từ báo cáo `affiliate_link`, hiển thị số smoke/mẫu bị loại; provider Shopee/ACCESSTRADE chờ quyền, nút Đồng bộ/Kiểm tra bị tắt kèm lý do, không lộ tên biến env; mã nhúng staging ghi rõ chỉ dùng thử HTTP/IP, có cờ `is_production_ready` để chỉ xuất bản HTTPS khi CMS có tên miền HTTPS thật; deep link `/admin/deal-vault` giữ nguyên khi refresh.
+- **Nội dung**: kế hoạch đúng **14 mục/14 ngày** (không còn 12), tiêu chí chỉ views/clicks/utility use/affiliate click/chất lượng kênh; mục dịch vụ chưa nối hiển thị `Chưa nối dữ liệu`; bỏ tiêu chí lead/order/Zalo sale. 3 bài vệ tinh đã bỏ link BĐS gượng ép (Nông Sản Xanh 0 link BĐS; IQ Kids chỉ giữ ngữ cảnh khu dân cư gần trường; V-Arena giữ ngữ cảnh Nam Hòa Xuân hợp lý), rõ nguồn, canonical tương đối khi chưa có tên miền, vẫn nháp/chưa công khai.
+- **Người dùng/quyền, nhật ký, cấu hình**: `Người dùng & quyền` hiển thị đúng 1 tài khoản staging (khớp số hiển thị menu), không ví/gói/token/VIP/hồ sơ công khai; `Nhật ký hoạt động` diễn giải câu chữ tiếng Việt, thời gian Saigon, chi tiết thay đổi mở rộng; `Cấu hình hệ thống` gộp một nơi cấu hình chung + khóa AI (khóa che, không lộ key), trạng thái AI lấy từ nguồn duy nhất; bỏ Telegram lead alert/OTP/agent sync khỏi UI chung.
+- **Rà soát từ khóa sót**: UI/route CMS chung không còn `Lead Intelligence`, `Pillar & Cluster`, `tin đăng`, `CRM`, `VIP`, `token`, `example.com`, `CONNECTED`, `Runtime`, `probe`, `deal_vault`. Các tên kỹ thuật nội bộ còn trong code nhưng không hiển thị (query param `probe`, giá trị trạng thái `connected`/`not_connected`, `entity_type=deal_vault` được map nhãn `Kho deal`) và code bộ định tuyến BĐS public/legacy (ví dụ public site route trong `src/main.tsx`, router cũ backend) được giữ nguyên có chủ đích để không phá trang BĐS đã xong và tránh mở rộng phạm vi; menu/route chung không dẫn tới các màn/API kế thừa đó.
+
+### 15.3 Kiểm thử và bằng chứng staging
+
+- Backend: `/Users/linhnguyen21/workspace/real-estate-ai-marketing-agent-cms/backend/.venv/bin/python -m pytest -q backend/tests` → **184 passed**, 1 warning.
+- Frontend: `npm run build` thành công (Vite); deploy staging bằng rsync `backend/app`, `content`, `dist` + restart `ecosystem-cms-staging`.
+- Smoke staging bằng browser headless 2 viewport (desktop 1440×900, mobile 390×844) và browser in-app 524×593 trên 12 màn CMS chung: không tràn ngang (`scrollWidth-clientWidth=0`) ở cả desktop/mobile, không nút bị cắt; menu mobile mở được đủ 9 mục, thứ tự đúng; ảnh chụp lưu tạm tại `/tmp/ec_shot_*.png` (không commit).
+- Luồng kho deal smoke trên staging: tạo giỏ kiểm thử → gán vị trí `bds:trang-chinh` → xem trước/mã nhúng staging có cảnh báo HTTP/IP → xóa lịch gán/giỏ về `0/0` (audit ghi nhận). Không nhập thêm deal thật, không publish nội dung.
+- Health: `GET /api/service-cms/services/bds/health?probe=1` (đọc public) trả `online`, HTTP 200, ~419ms, ngưỡng chậm >1200ms/quá giờ >1500ms, `checked_at` giờ Saigon; 3 dịch vụ vệ tinh `probe_enabled=false` kèm lý do và nút kiểm tra bị tắt.
+- Route cũ: `/admin/leads` → `/admin/dashboard`; deep link `/admin/deal-vault` refresh vẫn đúng màn; API classification/health/audit/users/content-plan/satellite-deal đều trả nhãn tiếng Việt và timestamp Saigon.
+
+### 15.4 Báo cáo ba cột sau đợt cắt/sửa
+
+| Thật đã nối (staging) | Mẫu/mock/nháp (không tính là thật) | Chưa nối / chờ quyền hoặc chờ duyệt |
+| --- | --- | --- |
+| CMS staging systemd cổng 3180; menu/màn chung sau cắt; đo lường thật BĐS có phân loại provenance (real/sample/smoke) và chuẩn hóa kênh/nguồn/tiện ích; báo cáo KPI thật + loại trừ smoke/mẫu; kho deal nhập thủ công, giỏ/lịch vị trí, preview/embed staging, widget API, click thật từ báo cáo; health BĐS thử probe thật; nhật ký câu chữ; người dùng & quyền; cấu hình/AI status một nguồn; backup staging + code trước thay đổi. | 1 deal `[SMOKE TEST]` ẩn, link `example.com`, không vào giỏ/widget/KPI; 19 event smoke + 1 event mẫu bị loại khỏi KPI; 3 bài vệ tinh nháp chờ duyệt (noindex, chưa public); kế hoạch 14 ngày nháp/chờ duyệt, metrics `Chưa nối dữ liệu`; mã nhúng chỉ dùng thử staging HTTP/IP. | `bdsnamdanang.vn` production chưa được sửa/trỏ gửi sự kiện về CMS; chưa có tên miền HTTPS chính thức cho CMS nên chưa xuất bản mã nhúng production; URL quản trị riêng BĐS chưa cấu hình nên nút tắt kèm lý do; V-Arena/Nông Sản Xanh/IQ Kids chưa nối dữ liệu/đo lường/health; Shopee Affiliate/ACCESSTRADE thiếu credential/quyền nên chưa đồng bộ; chưa publish nội dung thật; chưa deploy production/đổi DNS/nginx/DB production. |
+
+**Dừng tại đây chờ duyệt riêng** trước khi deploy production, đổi DNS/domain/nginx/canonical/sitemap/robots/redirect, sửa DB production BĐS, cấp quyền/credential thật Shopee/ACCESSTRADE, nối dữ liệu thật cho 3 dịch vụ vệ tinh, hoặc publish nội dung/bài vệ tinh.
+
+
+## 16. Landing thương hiệu mẹ House & Life trên staging (2026-12-16)
+
+Phạm vi: triển khai landing `House & Life` trên **staging bằng IP** `http://112.213.87.124:3180/house-and-life` và code nhánh `feature/cms-staging-20261216`. Người dùng xác nhận đã mua tên miền `houseandlife.vn`, nhưng **chưa có phê duyệt riêng** cho DNS/TLS/nginx production, deploy production, Search Console/sitemap production, sửa DB production BĐS hay đụng CinnamonGo; tất cả các phần đó vẫn giữ nguyên. Trang BĐS `bdsnamdanang.vn` không bị sửa/xây lại và không bị CMS chặn; sale vẫn tự đăng bài trên trang BĐS.
+
+### 16.1 Phần đã triển khai trong code
+
+- **Backend landing**: `services/house_and_life.py`, `routers/house_and_life.py` (gắn trước router `seo` để không bị fallback legacy nuốt route), template SSR `templates/house_and_life.html`, asset tĩnh `static/house_and_life/assets/` (`styles.css`, `app.js`, 2 ảnh gia đình WebP đã nén, không dùng ảnh biệt thự sang trọng).
+- **Route**: `GET /house-and-life` (SSR tiếng Việt, title/meta/canonical/OG/JSON-LD Organization+WebSite, heading đúng thứ bậc, ảnh có alt); `GET /house-and-life/assets/{path}` (chặn traversal/file lạ); `GET /house-and-life/game/{slug}` (chỉ mở game đã duyệt đủ checklist, hiện chưa có game nào); `GET /house-and-life/sitemap.xml` (404 trên host preview/staging, XML khi host production); `GET /api/public/house-and-life/config`; `POST /api/public/house-and-life/house-lead`; `POST /api/public/house-and-life/life-registration`; `GET /api/house-and-life/summary` (yêu cầu quyền `settings.system`).
+- **Nội dung landing**: thông điệp `More than living.`, định vị `Kiến tạo giá trị sống, từ ngôi nhà đến cuộc sống mỗi ngày.`, hai cửa House (đứng trước, CTA `Tìm nơi ở phù hợp`, slogan House `Vững tâm an cư, kiến tạo tương lai.`, link sang `bdsnamdanang.vn` kèm UTM `utm_source=houseandlife`) và Life (`Sống tốt trong ngôi nhà đó`, `Khám phá Life`); hành trình 4 giai đoạn; 3 tiện ích vay/sang tên/giá mỗi m² dùng đúng công thức + giả định + ngày cập nhật của CMS, có link tra giá đất Nam Hòa Xuân; khối Life ghi đúng trạng thái `Đang chuẩn bị`/`Sắp mở` (V-Arena, IQ Kids, Nông Sản Xanh, Giải trí HTML tách khỏi IQ Kids, không gắn nhãn giáo dục); bài viết theo hành trình lấy từ kho bài vệ tinh (3 bài nháp chờ duyệt, gắn nhãn staging); khối deal chỉ hiện khi có cấu hình/vị trí `houseandlife:trang-chinh` (staging hiện rỗng, production ẩn khi không có deal thật); phần niềm tin, chính sách riêng tư/điều khoản/công bố affiliate, footer cấu hình từ config/hotline.
+- **Đo lường**: `services/analytics.py` bổ sung alias `house_click`, `house_lead_submit`, `life_registration`, `game_play`, `game_duration`; event landing ghi `site_key=houseandlife`, UTM/kênh/nguồn/thiết bị, `cta_location`, `tool_key`, thời lượng chơi, lượt quay lại; PII bị lọc khỏi metadata. Utility calculate nhận `site_key` và ghi `utility_use`. KPI trong CMS tại **Báo cáo dịch vụ** có khối `Landing House & Life — chỉ số thật` gọi `/api/house-and-life/summary`, tách `real` khỏi `sample`/`smoke` (traffic staging/kiểm thử không vào KPI thật), hiển thị tỷ lệ quay lại, click House, dùng tiện ích, game, affiliate, đăng ký Life, nhu cầu House, số đăng ký Life test/thật.
+- **Tách form House/Life**: form House chỉ gửi sang CRM BĐS qua webhook `HOUSE_CRM_LEAD_WEBHOOK` cấu hình ở server, **không lưu lead trong CMS chung**; chưa cấu hình webhook thì staging chạy chế độ test ghi rõ, production trả 503 báo chưa nối CRM. Form Life lưu bảng riêng `analytics.house_and_life_registrations` (đánh dấu `is_test` theo host preview) để đo nhu cầu theo dịch vụ, không lưu giá trị liên hệ vào event analytics. Có honeypot, kiểm tra thời gian điền tối thiểu, validation, consent, rate limit riêng 2 form.
+- **Deal vault**: thêm dịch vụ `houseandlife`, danh mục đồ nhà ở/nội thất/thiết bị gia dụng/đồ chuyển nhà, vị trí `houseandlife:trang-chinh`; deal card trỏ qua `/go/deal/{id}` để server đếm `affiliate_click` một lần (tránh đếm đúp phía client), kèm `sync_time`/`updated_at`/affiliate disclosure; chưa có credential Shopee/ACCESSTRADE nên chưa đồng bộ deal thật.
+- **Game floor**: `content/house-and-life/games.json` giữ trạng thái `pending_prompt_file`, danh sách rỗng; **không tự bịa danh mục 12 game** vì chưa có file prompt sàn game đã chốt. Khung chơi lazy iframe sandbox, nút thoát/quay lại, đo `game_play`/`game_duration` đã sẵn trong code nhưng chưa mở game nào.
+- **Migration & cấu hình**: `deploy/sql/20261216_house_and_life.sql` tạo bảng đăng ký Life trong schema `analytics`; `deploy/env/ecosystem-cms.env.example` bổ sung biến tùy chọn `HOUSE_SITE_URL`, `HOUSE_AND_LIFE_URL`, `VARENA_PUBLIC_URL`, `IQKIDS_PUBLIC_URL`, `NONGSAN_PUBLIC_URL`, `GAME_PUBLIC_URL`, `HOUSE_CRM_LEAD_WEBHOOK` (không điền secret thật vào repo).
+
+### 16.2 Backup, deploy staging và bằng chứng kiểm thử
+
+- **Backup trước thay đổi**: `/root/backups/ecosystem-cms-staging/house-and-life-20261216-112905/` gồm `code.tgz`, `staging-db.dump`, `env.backup` (env chmod 600, không đọc/in ra); đã copy bản ngoài VPS về `/Users/linhnguyen21/workspace/backups/ecosystem-cms-staging/house-and-life-20261216-112905/` (`code.tgz`, `staging-db.dump`).
+- **Deploy staging**: rsync `backend/app`, `content`, `dist`, `deploy/sql`; chạy migration `20261216_house_and_life.sql` trên DB staging `ecosystem_cms_staging` (CREATE TABLE + 2 index, không đụng DB BĐS production); restart `ecosystem-cms-staging` (active, 0.0.0.0:3180). Route cũ `/`, `/admin/dashboard`, `/api/health` vẫn 200.
+- **Backend tests**: `/Users/linhnguyen21/workspace/real-estate-ai-marketing-agent-cms/backend/.venv/bin/python -m pytest -q backend/tests` → **189 passed**, 1 warning (Starlette TestClient cũ). 5 test mới cho landing bao phủ SSR/SEO preview vs production, config/asset/an toàn đường dẫn, tiện ích + analytics `site_key`, tách form/lưu trữ/validation/chế độ trung thực, vị trí deal + phân quyền summary + KPI real.
+- **Frontend**: `npm run build` thành công (Vite, có chunk mới cho Báo cáo dịch vụ/Kho deal).
+- **Smoke staging headless Chrome**:
+  - Desktop 1440×900 và mobile 390×844 trên `/house-and-life?utm_source=smoke_test&utm_medium=qa&utm_campaign=landing_smoke`: không tràn ngang (`scrollWidth-clientWidth=0`), không còn token `{{`, title/h1/canonical/robots đúng, `noindex,nofollow` trên IP staging, 11 link sang `bdsnamdanang.vn` đều có UTM, 2 ảnh WebP tải thành công (kể cả lazy sau khi cuộn), menu mobile mở đủ 5 mục + 2 CTA, không lỗi console sau khi submit đúng.
+  - Tiện ích vay thử trên trình duyệt (1 tỷ, 10%/năm, 12 tháng): hiển thị kết quả và bước tiếp theo, không bị chặn.
+  - Form Life staging: gửi V-Arena với SĐT test → thông báo `Đã ghi nhận đăng ký quan tâm V-Arena (bản ghi test staging). Chưa gửi liên hệ thật.`, lưu 1 bản ghi `is_test=true`.
+  - Form House staging: gửi nhu cầu với dữ liệu test → thông báo `Form test staging: nhu cầu House đã được ghi nhận để kiểm thử, chưa gửi tới CRM BĐS và không lưu thành lead trong CMS dùng chung.`; API summary xác nhận không có lead, event `house_lead_submit` được ghi smoke.
+  - Sau smoke: summary staging báo `provenance {real: 0, smoke: 6}`, `registrations {total: 1, test: 1, real: 0, by_service: varena}`, `games_status: pending_prompt_file`, `deal_placement: houseandlife:trang-chinh` — đúng thiết kế tách dữ liệu staging khỏi KPI thật.
+  - CMS `/admin/service-reports` (desktop + mobile): khối KPI landing hiển thị đúng, không tràn ngang, không lỗi console.
+  - `/house-and-life/sitemap.xml` trên IP staging trả 404 (chưa index staging); `/house-and-life/game/not-a-game` trả 404; POST form House thiếu dữ liệu trả 400; asset CSS/JS trả 200.
+- **Tài nguyên VPS lúc smoke**: load average ~0.21/0.10/0.02; RAM dùng ~1.09/1.97 GB (còn ~632 MB khả dụng); ổ đĩa `/` 15G/20G (còn 4.3G, 78%); service staging active, bộ nhớ tiến trình ~82 MB.
+
+### 16.3 Báo cáo ba cột
+
+| Thật đã nối (staging) | Mẫu/mock/nháp (không tính là thật) | Chưa nối / chờ quyền hoặc chờ duyệt |
+| --- | --- | --- |
+| Landing SSR + CSS/JS/ảnh WebP chạy trên staging IP với đúng thương hiệu, 2 cửa House/Life, hành trình 4 giai đoạn, link House có UTM; 3 tiện ích vay/sang tên/giá mỗi m² tính bằng công thức + giả định thật của CMS; đo lường `site_key=houseandlife` (page_view, house_click, utility_use, game_play/game_duration, affiliate_click, life_registration, house_lead_submit) có phân loại provenance và KPI hiển thị trong Báo cáo dịch vụ; form Life lưu bảng riêng có đánh dấu test/thật; form House chế độ test staging không lưu lead vào CMS chung; vị trí deal `houseandlife:trang-chinh` + API widget/summary; backup staging/code/env + migration bảng mới; 189 test pass, build pass, smoke desktop/mobile/CMS không tràn ngang. | 1 bản ghi đăng ký Life test staging (V-Arena, SĐT test) và 6 event smoke bị loại khỏi KPI thật; khối deal staging hiển thị trạng thái rỗng (chưa có deal thật); 3 bài vệ tinh nháp chờ duyệt; sàn game để trống chờ file prompt 12 game; banner cảnh báo bản staging/dùng thử. | Tên miền `houseandlife.vn` đã mua nhưng **chưa cấu hình DNS/TLS/nginx production, chưa deploy production, chưa đăng ký Search Console/sitemap production** — cần phê duyệt riêng; form House production trả 503 cho tới khi có `HOUSE_CRM_LEAD_WEBHOOK` trỏ CRM BĐS thật; deal đồ nhà ở thật chưa có vì thiếu credential Shopee Affiliate/ACCESSTRADE; V-Arena/IQ Kids/Nông Sản Xanh chưa mở, chưa nối URL thật; danh mục 12 game chưa triển khai do **thiếu file prompt sàn game** (chưa có file ở mọi nơi đã kiểm tra); subdomain `varena./iqkids./nongsan./game./cms.` chưa cấu hình; chưa đụng DB production BĐS, `bdsnamdanang.vn` production hay CinnamonGo. |
+
+**Dừng tại đây chờ duyệt riêng** trước khi: cấu hình DNS/TLS/nginx/HTTPS cho `houseandlife.vn` (và `www`/`.com.vn` redirect nếu có), deploy production landing/CMS, đổi canonical/sitemap/robots production, đăng ký Search Console, cấp webhook CRM BĐS thật cho form House, cấp credential Shopee/ACCESSTRADE, nối URL thật cho các dịch vụ Life, hoặc mở sàn game khi đã có file prompt 12 game.

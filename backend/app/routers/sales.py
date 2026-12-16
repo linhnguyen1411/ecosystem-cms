@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import AuthContext, get_current_auth
 from ..responses import success
+from ..services.sale_workspace import build_sale_workspace
 from ..services.sales import (
     admin_verify_phone,
     approve_sale_profile,
@@ -68,6 +69,14 @@ def my_sale_limits(
     db: Session = Depends(get_db),
 ):
     return success(sale_limits_for(db, ctx.user))
+
+
+@router.get("/api/sales/workspace")
+def my_sale_workspace(
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    return success(build_sale_workspace(db, ctx.user))
 
 
 @router.get("/api/sales")

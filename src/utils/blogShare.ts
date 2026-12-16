@@ -1,5 +1,6 @@
 export function getBlogPostShareUrl(slug: string, origin?: string) {
-  const base = (origin || (typeof window !== 'undefined' ? window.location.origin : 'https://bdsdanang.site')).replace(/\/+$/, '');
+  const fallback = typeof window !== 'undefined' ? window.location.origin : '';
+  const base = (origin || fallback).replace(/\/+$/, '');
   return `${base}/tin-tuc/${encodeURIComponent(slug)}`;
 }
 

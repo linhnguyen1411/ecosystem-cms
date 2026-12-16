@@ -2,7 +2,9 @@ import re
 import secrets
 import time
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+VN_TZ = timezone(timedelta(hours=7))
 
 
 def _strip_accents(value: str) -> str:
@@ -59,6 +61,21 @@ def iso_or_none(value) -> str | None:
     if getattr(value, "tzinfo", None) is not None:
         value = value.astimezone(timezone.utc).replace(tzinfo=None)
     return value.isoformat() + "Z"
+
+
+def saigon_iso(value) -> str | None:
+    """Giờ Việt Nam (UTC+7), không microseconds — dùng cho mọi màn/báo cáo CMS chung."""
+    if value is None:
+        return None
+    if getattr(value, "tzinfo", None) is not None:
+        aware = value.astimezone(VN_TZ)
+    else:
+        aware = value.replace(tzinfo=timezone.utc).astimezone(VN_TZ)
+    return aware.isoformat(timespec="seconds")
+
+
+def saigon_now_iso() -> str:
+    return datetime.now(timezone.utc).astimezone(VN_TZ).isoformat(timespec="seconds")
 
 
 def parse_iso_datetime(value) -> datetime | None:

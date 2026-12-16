@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     env: str = "development"
     media_root: str = ""
     trust_proxy_hops: int = 0
+    site_url: str = ""
+    site_domain: str = ""
+    brand_name: str = ""
+    hotline: str = ""
 
 
 @lru_cache

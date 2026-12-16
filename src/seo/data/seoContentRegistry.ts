@@ -416,7 +416,7 @@ const CORE_CONTENT_REGISTRY: SeoContent[] = [
       },
     );
   })(),
-  content('/lien-he', PageType.ARTICLE, 'Liên Hệ Tư Vấn BĐS Đà Nẵng | Hằng Lê BĐS Đà Nẵng', 'Liên hệ Hằng Lê BĐS Đà Nẵng: 0947 92 43 43 / 0984 755 258, Zalo, Messenger, email hanglethi0211@gmail.com. Vị trí Cora Tower, Nguyễn Phước Lan, Đà Nẵng.', {
+  content('/lien-he', PageType.ARTICLE, 'Liên Hệ Tư Vấn BĐS Đà Nẵng | Hằng Lê BĐS Đà Nẵng', 'Liên hệ Hằng Lê BĐS Đà Nẵng: 0947 92 43 43, Zalo, Messenger, email hanglethi0211@gmail.com. Vị trí Cora Tower, Nguyễn Phước Lan, Đà Nẵng.', {
     schemaType: ['defaultPage', 'BreadcrumbList', 'LocalBusiness'],
     priority: 0.6,
     breadcrumbId: 'bc-lien-he',

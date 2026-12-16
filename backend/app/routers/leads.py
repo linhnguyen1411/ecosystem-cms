@@ -166,7 +166,7 @@ def update_lead(
     if "phone" in raw:
         phone = str(raw.get("phone") or "").strip()
         if phone and not is_valid_vn_phone(phone):
-            raise_error(400, "Số điện thoại không hợp lệ (VD: 0905 777 594).")
+            raise_error(400, "Số điện thoại không hợp lệ (VD: 0947 92 43 43).")
         lead.phone = phone or None
     if "email" in raw:
         lead.email = str(raw.get("email") or "").strip() or None

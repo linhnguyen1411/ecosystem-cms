@@ -36,6 +36,7 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.services.common import normalize_phone, slugify_value  # noqa: E402
+from app.services.site_config import get_brand_name, get_site_url  # noqa: E402
 from app.services.properties import NEW_STATUSES, RESERVED_SLUGS, normalize_status  # noqa: E402
 
 PROPERTY_MAPPED_KEYS = {
@@ -252,8 +253,15 @@ MAPPED_SOURCE_TABLES = {
 
 
 def normalize_database_url(value: str | None) -> str:
-    text = str(value or "").strip()
-    return re.sub(r"^postgresql\+[a-z0-9_]+://", "postgresql://", text)
+    text = re.sub(r"^postgresql\+[a-z0-9_]+://", "postgresql://", str(value or "").strip())
+    if text.startswith(("postgresql://", "postgres://")):
+        from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+        parts = urlsplit(text)
+        if parts.query:
+            query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k.lower() != "schema"]
+            text = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+    return text
 
 
 def now_naive() -> datetime:
@@ -1204,9 +1212,10 @@ def run_import(
         cur.execute(
             """
             INSERT INTO core.site_products (id, key, name, domain, kind, status, config, created_at, updated_at)
-            VALUES ('site-bds', 'bds', 'Bất động sản Đà Nẵng', 'https://bdsdanang.site', 'flagship', 'active', '{}'::jsonb, NOW(), NOW())
+            VALUES ('site-bds', 'bds', %s, %s, 'flagship', 'active', '{}'::jsonb, NOW(), NOW())
             ON CONFLICT (key) DO NOTHING
-            """
+            """,
+            (get_brand_name(), get_site_url()),
         )
 
         # ------------------------------------------------------------------

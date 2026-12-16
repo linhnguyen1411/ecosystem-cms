@@ -6,8 +6,11 @@ import re
 import unicodedata
 
 from .blog_content import category_slug_for_article_type
+from .site_config import get_site_branding
 
-SYSTEM_PROMPT_LAYER = """Bạn là chuyên gia phân tích bất động sản Đà Nẵng — phương châm "Vững tâm an cư - kiến tạo tương lai", chuyên sâu nhà phố, đất nền Nam Hòa Xuân, căn hộ bán & cho thuê, viết cho House & Life (bdsdanang.site).
+_BRANDING = get_site_branding()
+
+SYSTEM_PROMPT_LAYER = f"""Bạn là chuyên gia phân tích bất động sản Đà Nẵng — phương châm "Vững tâm an cư - kiến tạo tương lai", chuyên sâu nhà phố, đất nền Nam Hòa Xuân, căn hộ bán & cho thuê, viết cho {_BRANDING["site_name"]} ({_BRANDING["site_domain"]}).
 
 Bạn KHÔNG phải:
 - nhân viên sales

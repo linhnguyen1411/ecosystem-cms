@@ -1,17 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  Bell,
+  Building2,
+  CalendarClock,
   CheckCircle2,
   Clock,
+  Eye,
   IdCard,
+  Pencil,
+  Phone,
   RefreshCw,
   Send,
   ShieldCheck,
+  Users,
   X,
   XCircle,
 } from 'lucide-react';
+import { renewProperty } from '../../../services/api';
+import { formatArea, formatPrice } from '../../../utils/propertyDisplay';
+import PropertyPreviewModal from '../../properties/components/PropertyPreviewModal';
+import { submitPropertyForModeration } from '../../moderation/services/moderationApi';
 import {
   getSaleProfile,
+  getSaleWorkspace,
   sendSalePhoneCode,
   submitSaleProfile,
   updateSaleProfile,
@@ -19,6 +32,8 @@ import {
   type PhoneCodeResult,
   type SaleProfile,
   type SaleProfileStatus,
+  type SaleWorkspace,
+  type SaleWorkspaceListing,
 } from '../services/salesApi';
 
 type Notify = (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -68,6 +83,27 @@ function formatDateTime(iso?: string | null): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '--';
   return date.toLocaleString('vi-VN', { hour12: false });
+}
+
+const LISTING_STATUS_META: Record<string, { label: string; className: string }> = {
+  draft: { label: 'Bản nháp', className: 'border-slate-700 bg-slate-950 text-slate-300' },
+  pending: { label: 'Chờ duyệt', className: 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300' },
+  available: { label: 'Đang đăng', className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' },
+  deposited: { label: 'Đã đặt cọc', className: 'border-amber-500/30 bg-amber-500/10 text-amber-300' },
+  sold: { label: 'Đã bán', className: 'border-sky-500/30 bg-sky-500/10 text-sky-300' },
+  expired: { label: 'Hết hạn', className: 'border-rose-500/30 bg-rose-500/10 text-rose-300' },
+  rejected: { label: 'Bị từ chối', className: 'border-rose-500/30 bg-rose-500/10 text-rose-300' },
+  hidden: { label: 'Đã ẩn', className: 'border-slate-700 bg-slate-950 text-slate-400' },
+};
+
+const UPDATE_REASON_LABEL: Record<string, string> = {
+  expired: 'Đã hết hạn — cần gia hạn',
+  expiring_soon: 'Sắp hết hạn',
+  stale_content: 'Lâu chưa cập nhật',
+};
+
+function listingNeedsRenewal(item: SaleWorkspaceListing): boolean {
+  return item.is_expired || item.update_reasons.includes('expiring_soon');
 }
 
 function mergeOptions(base: string[], selected: string[]): string[] {
@@ -159,6 +195,8 @@ function MultiSelectField({
 }
 
 export default function SalePortalPage({ onNotify }: Props) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [profile, setProfile] = useState<SaleProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -167,6 +205,11 @@ export default function SalePortalPage({ onNotify }: Props) {
   const [verifying, setVerifying] = useState(false);
   const [code, setCode] = useState('');
   const [phoneInfo, setPhoneInfo] = useState<PhoneCodeResult | null>(null);
+  const [workspace, setWorkspace] = useState<SaleWorkspace | null>(null);
+  const [workspaceError, setWorkspaceError] = useState('');
+  const [renewingId, setRenewingId] = useState<string | null>(null);
+  const [submittingListingId, setSubmittingListingId] = useState<string | null>(null);
+  const [previewPropertyId, setPreviewPropertyId] = useState<string | null>(null);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -203,9 +246,51 @@ export default function SalePortalPage({ onNotify }: Props) {
     }
   };
 
+  const loadWorkspace = async (silent = false) => {
+    try {
+      const data = await getSaleWorkspace();
+      setWorkspace(data);
+      setWorkspaceError('');
+    } catch (error: any) {
+      if (!silent) setWorkspaceError(error.message || 'Không tải được bàn làm việc sale.');
+    }
+  };
+
   useEffect(() => {
-    loadProfile();
+    void loadProfile();
+    void loadWorkspace();
   }, []);
+
+  const handleRenewListing = async (item: SaleWorkspaceListing) => {
+    setRenewingId(item.id);
+    try {
+      await renewProperty(item.id, 'Gia hạn từ bàn làm việc sale');
+      onNotify(`Đã gia hạn tin “${item.title}”.`, 'success');
+      await Promise.all([loadWorkspace(true), loadProfile(true)]);
+    } catch (error: any) {
+      onNotify(error.message || 'Không gia hạn được tin.', 'error');
+    } finally {
+      setRenewingId(null);
+    }
+  };
+
+  const handleSubmitListing = async (item: SaleWorkspaceListing) => {
+    setSubmittingListingId(item.id);
+    try {
+      await submitPropertyForModeration(item.id);
+      onNotify(`Đã gửi duyệt tin “${item.title}”.`, 'success');
+      await Promise.all([loadWorkspace(true), loadProfile(true)]);
+    } catch (error: any) {
+      onNotify(error.message || 'Không gửi duyệt được tin.', 'error');
+    } finally {
+      setSubmittingListingId(null);
+    }
+  };
+
+  const handleEditListing = (item: SaleWorkspaceListing) => {
+    const base = location.pathname.startsWith('/admin') ? '/admin' : '/my';
+    navigate(`${base}/properties?edit=${encodeURIComponent(item.id)}`);
+  };
 
   const status = (profile?.status || 'unverified') as SaleProfileStatus;
   const statusMeta = STATUS_META[status] || STATUS_META.unverified;
@@ -332,7 +417,10 @@ export default function SalePortalPage({ onNotify }: Props) {
           </div>
           <button
             type="button"
-            onClick={() => loadProfile(true)}
+            onClick={() => {
+              void loadProfile(true);
+              void loadWorkspace(true);
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-slate-700 hover:text-white"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -401,6 +489,260 @@ export default function SalePortalPage({ onNotify }: Props) {
             value={`${usage?.price_edits_24h ?? 0}/${limits?.price_edits_per_day ?? 0}`}
             hint="Trên mỗi tin"
           />
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-slate-900 bg-slate-900/40 p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+            <Building2 className="h-4 w-4 text-rose-400" />
+            Bàn làm việc sale
+          </h3>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+            <span className="rounded-full border border-slate-800 bg-slate-950 px-2 py-0.5">
+              Tin: {workspace?.counts.listings ?? 0}
+            </span>
+            <span className="rounded-full border border-slate-800 bg-slate-950 px-2 py-0.5">
+              Chờ duyệt: {workspace?.counts.pending ?? 0}
+            </span>
+            <span className="rounded-full border border-slate-800 bg-slate-950 px-2 py-0.5">
+              Cần cập nhật: {workspace?.counts.needs_update ?? 0}
+            </span>
+            <span className="rounded-full border border-slate-800 bg-slate-950 px-2 py-0.5">
+              Lead: {workspace?.counts.leads ?? 0}
+            </span>
+            <span className="rounded-full border border-slate-800 bg-slate-950 px-2 py-0.5">
+              Lịch xem: {workspace?.counts.viewings ?? 0}
+            </span>
+            <span className="rounded-full border border-slate-800 bg-slate-950 px-2 py-0.5">
+              Thông báo mới: {workspace?.counts.unread_notifications ?? 0}
+            </span>
+          </div>
+        </div>
+
+        {workspaceError && (
+          <p className="mb-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            {workspaceError}
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+            <p className="mb-2 text-xs font-bold text-slate-200">Tin của tôi</p>
+            {!workspace?.listings?.length ? (
+              <p className="py-3 text-[11px] text-slate-500">Chưa có tin nào gắn với tài khoản của bạn.</p>
+            ) : (
+              <div className="max-h-80 space-y-2 overflow-y-auto pr-0.5">
+                {workspace.listings.map(item => {
+                  const statusMeta = LISTING_STATUS_META[item.status] || {
+                    label: item.status,
+                    className: 'border-slate-700 bg-slate-950 text-slate-300',
+                  };
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-lg border border-slate-800 bg-slate-950 p-2.5"
+                    >
+                      <div className="flex items-start gap-2">
+                        {item.cover_image ? (
+                          <img
+                            src={item.cover_image}
+                            alt=""
+                            className="h-12 w-12 shrink-0 rounded-md border border-slate-800 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-slate-800 bg-slate-900 text-slate-600">
+                            <Building2 className="h-4 w-4" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="line-clamp-2 text-xs font-bold text-white">{item.title}</p>
+                            <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-rose-300">
+                              {formatPrice(item.price, item.transaction_type || undefined)}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
+                            <span className={`rounded-full border px-1.5 py-0.5 font-bold ${statusMeta.className}`}>
+                              {statusMeta.label}
+                            </span>
+                            {formatArea(item.area_m2) && (
+                              <span className="rounded border border-slate-800 bg-slate-900 px-1.5 py-0.5 text-slate-300">
+                                {formatArea(item.area_m2)}
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 text-slate-400">
+                              <Eye className="h-3 w-3" />
+                              {item.view_count}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-slate-400">
+                              <Phone className="h-3 w-3" />
+                              {item.contact_count}
+                            </span>
+                            {item.expires_at && (
+                              <span className="text-slate-500">
+                                HH: {formatDateTime(item.expires_at)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {item.rejection_reason && (
+                        <p className="mt-1.5 rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-1 text-[10px] text-rose-200">
+                          Lý do từ chối: {item.rejection_reason}
+                        </p>
+                      )}
+
+                      {item.update_reasons.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {item.update_reasons.map(reason => (
+                            <span
+                              key={reason}
+                              className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300"
+                            >
+                              {UPDATE_REASON_LABEL[reason] || reason}
+                            </span>
+                          ))}
+                          {listingNeedsRenewal(item) && (
+                            <button
+                              type="button"
+                              disabled={renewingId === item.id}
+                              onClick={() => void handleRenewListing(item)}
+                              className="rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                            >
+                              {renewingId === item.id ? 'Đang gia hạn…' : 'Gia hạn tin'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewPropertyId(item.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-semibold text-slate-200 hover:border-rose-500/50 hover:text-white"
+                        >
+                          <Eye className="h-3 w-3" />
+                          Xem trước
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEditListing(item)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] font-semibold text-slate-200 hover:border-rose-500/50 hover:text-white"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Sửa tin
+                        </button>
+                        {['draft', 'rejected', 'hidden'].includes(item.status) && (
+                          <button
+                            type="button"
+                            disabled={submittingListingId === item.id}
+                            onClick={() => void handleSubmitListing(item)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                          >
+                            <Send className="h-3 w-3" />
+                            {submittingListingId === item.id ? 'Đang gửi…' : 'Gửi duyệt'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                <Users className="h-3.5 w-3.5 text-rose-400" />
+                Khách được giao
+              </p>
+              {!workspace?.leads?.length ? (
+                <p className="py-2 text-[11px] text-slate-500">Chưa có khách nào được giao.</p>
+              ) : (
+                <div className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
+                  {workspace.leads.map(lead => (
+                    <div key={lead.id} className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="text-[11px] font-bold text-white">{lead.name}</span>
+                        {lead.phone ? (
+                          <a href={`tel:${lead.phone}`} className="text-[11px] font-semibold text-emerald-300">
+                            {lead.phone}
+                          </a>
+                        ) : (
+                          <span className="text-[10px] text-amber-300">Chưa có SĐT</span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-500">
+                        {[lead.status, lead.source, lead.budget_range, lead.interest_type]
+                          .filter(Boolean)
+                          .join(' · ') || 'Chưa cập nhật'}
+                      </p>
+                      {lead.note && <p className="line-clamp-2 text-[10px] text-slate-400">{lead.note}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                <CalendarClock className="h-3.5 w-3.5 text-rose-400" />
+                Lịch xem
+              </p>
+              {!workspace?.viewings?.length ? (
+                <p className="py-2 text-[11px] text-slate-500">Chưa có lịch xem.</p>
+              ) : (
+                <div className="max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+                  {workspace.viewings.map(viewing => (
+                    <div
+                      key={viewing.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span className="text-slate-200">{formatDateTime(viewing.scheduled_at)}</span>
+                      <span className="rounded-full border border-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                        {viewing.status || 'scheduled'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                <Bell className="h-3.5 w-3.5 text-rose-400" />
+                Thông báo
+              </p>
+              {!workspace?.notifications?.length ? (
+                <p className="py-2 text-[11px] text-slate-500">Chưa có thông báo.</p>
+              ) : (
+                <div className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
+                  {workspace.notifications.map(notification => (
+                    <div
+                      key={notification.id}
+                      className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-slate-100">
+                          {notification.title || notification.type || 'Thông báo'}
+                        </span>
+                        {!notification.is_read && (
+                          <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
+                        )}
+                      </div>
+                      {notification.body && (
+                        <p className="line-clamp-2 text-[10px] text-slate-400">{notification.body}</p>
+                      )}
+                      <p className="text-[10px] text-slate-600">{formatDateTime(notification.created_at)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -638,6 +980,11 @@ export default function SalePortalPage({ onNotify }: Props) {
           </div>
         </div>
       </div>
+
+      <PropertyPreviewModal
+        propertyId={previewPropertyId}
+        onClose={() => setPreviewPropertyId(null)}
+      />
     </div>
   );
 }

@@ -1,0 +1,23 @@
+# Template systemd unit cho CMS. Chỉ dùng sau khi được duyệt triển khai.
+# Thay các placeholder <...> trước khi đặt vào /etc/systemd/system/ecosystem-cms.service.
+
+[Unit]
+Description=Ecosystem CMS (FastAPI + React)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=<SERVICE_USER>
+Group=<SERVICE_GROUP>
+WorkingDirectory=<APP_ROOT>/backend
+EnvironmentFile=<ENV_FILE_PATH>
+ExecStart=<APP_ROOT>/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port ${PORT}
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

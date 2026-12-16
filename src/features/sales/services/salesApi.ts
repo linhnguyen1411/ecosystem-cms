@@ -115,6 +115,85 @@ export function getSaleLimits(): Promise<SaleLimitsInfo> {
   return apiRequest<SaleLimitsInfo>('/api/sales/limits');
 }
 
+export type SaleWorkspaceListing = {
+  id: string;
+  title: string;
+  slug?: string | null;
+  status: string;
+  sale_status: string;
+  transaction_type?: string | null;
+  property_type?: string | null;
+  price: number;
+  area_m2: number;
+  location?: string | null;
+  view_count: number;
+  contact_count: number;
+  cover_image?: string | null;
+  rejection_reason?: string | null;
+  is_expired: boolean;
+  needs_update: boolean;
+  update_reasons: string[];
+  expires_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type SaleWorkspaceLead = {
+  id: string;
+  name: string;
+  phone: string;
+  status?: string | null;
+  source?: string | null;
+  city?: string | null;
+  budget_range?: string | null;
+  interest_type?: string | null;
+  property_id?: string | null;
+  note?: string | null;
+  created_at?: string | null;
+};
+
+export type SaleWorkspaceViewing = {
+  id: string;
+  property_id?: string | null;
+  sale_id?: string | null;
+  scheduled_at?: string | null;
+  status?: string | null;
+  result_note?: string | null;
+};
+
+export type SaleWorkspaceNotification = {
+  id: string;
+  type?: string | null;
+  title?: string | null;
+  body?: string | null;
+  link?: string | null;
+  is_read: boolean;
+  created_at?: string | null;
+};
+
+export type SaleWorkspace = {
+  user_id: string;
+  counts: {
+    listings: number;
+    available: number;
+    pending: number;
+    rejected: number;
+    expired: number;
+    needs_update: number;
+    leads: number;
+    viewings: number;
+    unread_notifications: number;
+  };
+  listings: SaleWorkspaceListing[];
+  leads: SaleWorkspaceLead[];
+  viewings: SaleWorkspaceViewing[];
+  notifications: SaleWorkspaceNotification[];
+};
+
+export function getSaleWorkspace(): Promise<SaleWorkspace> {
+  return apiRequest<SaleWorkspace>('/api/sales/workspace');
+}
+
 export function listSalesProfiles(params?: { status?: string; search?: string }): Promise<SaleProfile[]> {
   const query = new URLSearchParams();
   if (params?.status && params.status !== 'all') query.set('status', params.status);

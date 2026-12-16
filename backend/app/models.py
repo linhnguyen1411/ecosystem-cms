@@ -844,6 +844,30 @@ class AnalyticsEvent(Base):
     ip_hash = Column(String, nullable=True)
 
 
+class HouseAndLifeRegistration(Base):
+    __tablename__ = "house_and_life_registrations"
+    __table_args__ = (
+        Index("ix_hol_registrations_created", "created_at"),
+        Index("ix_hol_registrations_service", "service_key"),
+        {"schema": "analytics"},
+    )
+
+    id = Column(String, primary_key=True)
+    service_key = Column(String, nullable=False)
+    contact_channel = Column(String, nullable=False)
+    contact_value = Column(String, nullable=False)
+    consent = Column(Boolean, nullable=False, default=True)
+    source = Column(String, nullable=True)
+    utm_source = Column(String, nullable=True)
+    utm_medium = Column(String, nullable=True)
+    utm_campaign = Column(String, nullable=True)
+    referrer = Column(Text, nullable=True)
+    page_path = Column(String, nullable=True)
+    device = Column(String, nullable=True)
+    is_test = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
 class DailyMetric(Base):
     __tablename__ = "daily_metrics"
     __table_args__ = (

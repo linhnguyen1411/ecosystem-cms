@@ -37,19 +37,24 @@ from .pillars import (
     road_cluster_to_def,
 )
 from .properties import RESERVED_SLUGS, is_public_property, sale_status_for
+from .site_config import get_site_branding, hotline_tel, zalo_url
+
+_BRANDING = get_site_branding()
+_BRAND_NAME = _BRANDING["site_name"]
+_HOTLINE = _BRANDING["hotline"]
 
 SITE = {
-    "name": "House & Life",
-    "brand": "bdsdanang.site",
-    "url": "https://bdsdanang.site",
+    "name": _BRAND_NAME,
+    "brand": _BRANDING["brand"],
+    "url": _BRANDING["site_url"],
     "locale": "vi_VN",
-    "defaultTitle": "House & Life | BĐS Đà Nẵng - Nhà Phố, Đất Nền Nam Hòa Xuân, Căn Hộ & Cho Thuê",
+    "defaultTitle": f"{_BRAND_NAME} | BĐS Đà Nẵng - Nhà Phố, Đất Nền Nam Hòa Xuân, Căn Hộ & Cho Thuê",
     "defaultDescription": (
-        "House & Life — Vững tâm an cư, kiến tạo tương lai. Chuyên mua bán nhà phố, đất nền "
+        f"{_BRAND_NAME} — Vững tâm an cư, kiến tạo tương lai. Chuyên mua bán nhà phố, đất nền "
         "Nam Hòa Xuân, bán và cho thuê căn hộ tại Đà Nẵng. Thông tin minh bạch, pháp lý chuẩn "
         "và giỏ hàng cập nhật liên tục."
     ),
-    "schemaName": "House & Life — Bất Động Sản Đà Nẵng",
+    "schemaName": f"{_BRAND_NAME} — Bất Động Sản Đà Nẵng",
     "ogImage": "/logo_hl.png",
     "logo": "/logo_hl.png",
     "priceRange": "$$$",
@@ -68,26 +73,26 @@ SITE = {
 }
 
 CONTACT = {
-    "companyName": "House & Life",
-    "phoneDisplay": "0905 777 594",
-    "phoneTel": "+84905777594",
+    "companyName": _BRAND_NAME,
+    "phoneDisplay": _HOTLINE,
+    "phoneTel": hotline_tel(_HOTLINE),
     "email": "linhnguyendn2305@gmail.com",
     "facebook": "https://www.facebook.com/estoria.dn",
-    "zalo": "https://zalo.me/0905777594",
+    "zalo": zalo_url(),
 }
 
 CONTACT_PAGE = {
     "companyName": "Hằng Lê BĐS Đà Nẵng",
-    "phoneDisplay": "0947 92 43 43",
-    "phoneTel": "+84947924343",
+    "phoneDisplay": _HOTLINE,
+    "phoneTel": hotline_tel(_HOTLINE),
     "email": "hanglethi0211@gmail.com",
     "facebook": "https://www.facebook.com/nhaphohoaxuan.chothuecanho",
-    "zalo": "https://zalo.me/0947924343",
+    "zalo": zalo_url(),
 }
 
 AUTHOR = {
     "name": "Linh Nguyễn",
-    "title": "Tư vấn BĐS Đà Nẵng — House & Life",
+    "title": f"Tư vấn BĐS Đà Nẵng — {_BRAND_NAME}",
     "expertise": [
         "Nhà phố & Đất nền Nam Hòa Xuân",
         "Bán & Cho thuê Căn hộ Đà Nẵng",
@@ -96,7 +101,7 @@ AUTHOR = {
         "Thẩm định pháp lý & Định giá tài sản",
     ],
     "bio": (
-        "Tư vấn bất động sản House & Life tại Đà Nẵng: chuyên sâu nhà phố, đất nền Nam Hòa Xuân, "
+        f"Tư vấn bất động sản {_BRAND_NAME} tại Đà Nẵng: chuyên sâu nhà phố, đất nền Nam Hòa Xuân, "
         "căn hộ cho thuê và giỏ hàng tiềm năng Sun Group."
     ),
     "url": f"{SITE['url']}/tac-gia/nguyen-phan-hoang-linh",
@@ -521,8 +526,8 @@ def _resolve_not_found_seo(origin: str, path: str) -> dict:
         route=path,
         page_type="NOT_FOUND",
         origin=origin,
-        title="Không tìm thấy trang | House & Life",
-        description="Trang bạn yêu cầu không tồn tại hoặc đã được gỡ khỏi BDSDanang.site.",
+        title=f"Không tìm thấy trang | {_BRAND_NAME}",
+        description=f"Trang bạn yêu cầu không tồn tại hoặc đã được gỡ khỏi {_BRANDING['site_domain'] or SITE['name']}.",
         noindex=True,
         follow=False,
         breadcrumbs=[{"name": SITE["name"], "path": "/"}],
@@ -672,8 +677,8 @@ def _resolve_agent_profile(db: Session, slug: str) -> dict | None:
 def _resolve_agent_seo(origin: str, profile: dict) -> dict:
     origin = normalize_origin(origin)
     path = f"/moi-gioi/{profile['public_slug']}"
-    title = f"{profile['name']} | Môi giới BĐS House & Life"
-    description = profile.get("bio") or f"Hồ sơ môi giới bất động sản {profile['name']} tại House & Life."
+    title = f"{profile['name']} | Môi giới BĐS {_BRAND_NAME}"
+    description = profile.get("bio") or f"Hồ sơ môi giới bất động sản {profile['name']} tại {_BRAND_NAME}."
     avatar = profile.get("avatar_url") or f"{origin}{SITE['ogImage']}"
     if avatar.startswith("/"):
         avatar = f"{origin}{avatar}"

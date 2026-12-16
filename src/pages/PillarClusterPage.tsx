@@ -52,7 +52,7 @@ import {
   TOOL_GROUPS,
   isOccultTool,
 } from '../features/tools/toolCatalog';
-import { trackToolUse } from '../leadGen/analytics';
+import { trackCtaClick, trackToolUse } from '../leadGen/analytics';
 
 function formatAsOf(iso?: string) {
   if (!iso) return 'Đang cập nhật';
@@ -524,6 +524,7 @@ export default function PillarClusterPage() {
                     <Link
                       key={`${cta.href}-${cta.label}`}
                       to={cta.href}
+                      onClick={() => trackCtaClick(cta.label, `pillar:${def.path}`, cta.href)}
                       className="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-invest-blue/40 hover:shadow-sm"
                     >
                       <p className="text-xs font-bold uppercase tracking-wide text-invest-gold">{cta.budget}</p>

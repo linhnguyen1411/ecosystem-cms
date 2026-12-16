@@ -41,6 +41,7 @@ const InvestorDashboardPage = React.lazy(() => import('./pages/InvestorDashboard
 const AgentProfilePage = React.lazy(() => import('./pages/AgentProfilePage.tsx'));
 const AgentsDirectoryPage = React.lazy(() => import('./pages/AgentsDirectoryPage.tsx'));
 import ErrorBoundary from './components/common/ErrorBoundary.tsx';
+import PublicViewTracker from './components/PublicViewTracker.tsx';
 const AdminApp = React.lazy(() => import('./App.tsx'));
 
 function AdminRoute() {
@@ -175,51 +176,26 @@ createRoot(document.getElementById('root')!).render(
     <Router>
       <HelmetProvider>
         <LeadGenProvider>
+        <PublicViewTracker />
         <Routes>
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/login" element={<AdminRoute />} />
           <Route path="/admin/dashboard" element={<AdminRoute />} />
-          <Route path="/my" element={<Navigate to="/my/dashboard" replace />} />
-          <Route path="/my/dashboard" element={<AdminRoute />} />
-          <Route path="/my/:menu" element={<AdminRoute />} />
-          <Route path="/dashboard" element={<AdminRoute />} />
+          <Route path="/admin/services/:serviceKey" element={<AdminRoute />} />
+          <Route path="/my" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/my/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/my/:menu" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/dang-nhap" element={<AdminRoute />} />
           <Route path="/dang-ky" element={<AdminRoute />} />
           <Route path="/login" element={<Navigate to="/dang-nhap" replace />} />
           <Route path="/register" element={<Navigate to="/dang-nhap?mode=register" replace />} />
-          <Route path="/admin/ai-content" element={<Navigate to="/admin/seo/posts" replace />} />
-          <Route path="/admin/seo/posts" element={<AdminRoute />} />
-          <Route path="/admin/seo/categories" element={<AdminRoute />} />
-          <Route path="/admin/seo/tags" element={<AdminRoute />} />
-          <Route path="/admin/seo/audit" element={<AdminRoute />} />
-          <Route path="/admin/seo/pillars" element={<AdminRoute />} />
-          <Route path="/admin/agents" element={<AdminRoute />} />
-          <Route path="/admin/agents/campaign-center" element={<AdminRoute />} />
-          <Route path="/admin/agents/marketing-center" element={<AdminRoute />} />
-          <Route path="/admin/agents/decision-center" element={<AdminRoute />} />
-          <Route path="/admin/agents/knowledge-center" element={<AdminRoute />} />
-          <Route path="/admin/agents/knowledge-analytics" element={<AdminRoute />} />
-          <Route path="/admin/agents/feedback-center" element={<AdminRoute />} />
-          <Route path="/admin/agents/ai-providers" element={<AdminRoute />} />
-          <Route path="/admin/agents/lead-center" element={<AdminRoute />} />
-          <Route path="/admin/agents/sources" element={<AdminRoute />} />
-          <Route path="/admin/agents/missions" element={<AdminRoute />} />
-          <Route path="/admin/agents/jobs" element={<AdminRoute />} />
-          <Route path="/admin/agents/publishing" element={<AdminRoute />} />
-          <Route path="/admin/agents/publishing/drafts" element={<AdminRoute />} />
-          <Route path="/admin/agents/publishing/channels" element={<AdminRoute />} />
-          <Route path="/admin/agents/publishing/history" element={<AdminRoute />} />
-          <Route path="/admin/agents/publishing/campaigns" element={<AdminRoute />} />
-          <Route path="/admin/agents/contents" element={<AdminRoute />} />
-          <Route path="/admin/agents/findings" element={<AdminRoute />} />
-          <Route path="/admin/agents/external-inventory" element={<AdminRoute />} />
-          <Route path="/admin/agents/proposals" element={<AdminRoute />} />
-          <Route path="/admin/agents/spam" element={<AdminRoute />} />
-          <Route path="/admin/agents/notifications" element={<AdminRoute />} />
-          <Route path="/admin/agents/sessions" element={<AdminRoute />} />
-          <Route path="/admin/agents/runtime" element={<AdminRoute />} />
-          <Route path="/admin/agents/reports" element={<AdminRoute />} />
+          <Route path="/admin/seo/*" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/admin/agents/*" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/admin/agents" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/admin/ai-content" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/:menu" element={<AdminRoute />} />
+          <Route path="/admin/*" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/bds-da-nang" element={<Navigate to="/" replace />} />
           <Route path="/bds-da-nang/:propertySlug" element={<LegacyPropertyRedirect />} />
           <Route path="/listings" element={<Navigate to={LISTING_CATALOG_ROOT} replace />} />

@@ -20,6 +20,8 @@ REGISTER_MESSAGE = "Quá nhiều yêu cầu đăng ký từ địa chỉ mạng 
 PUBLIC_API_MESSAGE = "Quá nhiều yêu cầu từ địa chỉ mạng của bạn. Vui lòng thử lại sau."
 CHAT_SEND_MESSAGE = "Bạn đang gửi tin nhắn quá nhanh. Vui lòng đợi trong giây lát."
 CHAT_HISTORY_MESSAGE = "Yêu cầu tải lịch sử chat vượt quá giới hạn. Vui lòng đợi giây lát."
+HOUSE_LEAD_FORM_MESSAGE = "Bạn gửi nhu cầu quá nhiều lần. Vui lòng thử lại sau ít phút."
+LIFE_REGISTRATION_MESSAGE = "Bạn đăng ký quá nhiều lần. Vui lòng thử lại sau ít phút."
 
 
 class FixedWindowLimiter:
@@ -66,6 +68,8 @@ register_ip_limiter = FixedWindowLimiter(10, 15 * 60)
 public_api_limiter = FixedWindowLimiter(120, 60)
 public_chat_send_limiter = FixedWindowLimiter(30, 60)
 public_chat_history_limiter = FixedWindowLimiter(120, 60)
+house_lead_form_limiter = FixedWindowLimiter(6, 600)
+life_registration_limiter = FixedWindowLimiter(12, 600)
 
 _ALL_LIMITERS = (
     login_ip_prod_limiter,
@@ -74,6 +78,8 @@ _ALL_LIMITERS = (
     public_api_limiter,
     public_chat_send_limiter,
     public_chat_history_limiter,
+    house_lead_form_limiter,
+    life_registration_limiter,
 )
 
 
@@ -217,6 +223,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 checks.append((public_chat_send_limiter, CHAT_SEND_MESSAGE))
             elif method == "GET" and path == "/api/public/chat/history":
                 checks.append((public_chat_history_limiter, CHAT_HISTORY_MESSAGE))
+            if method == "POST" and path == "/api/public/house-and-life/house-lead":
+                checks.append((house_lead_form_limiter, HOUSE_LEAD_FORM_MESSAGE))
+            elif method == "POST" and path == "/api/public/house-and-life/life-registration":
+                checks.append((life_registration_limiter, LIFE_REGISTRATION_MESSAGE))
 
         if method == "POST" and path == "/api/auth/login":
             if env == "production":

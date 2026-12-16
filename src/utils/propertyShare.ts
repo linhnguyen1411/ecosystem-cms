@@ -1,5 +1,5 @@
 import { Property } from '../types';
-import { RESERVED_SLUGS } from '../seo/siteConfig';
+import { CONTACT, RESERVED_SLUGS, SITE } from '../seo/siteConfig';
 import { truncateText } from './text';
 
 export type PropertySharePlatform = 'facebook' | 'zalo' | 'tiktok' | 'native' | 'copy';
@@ -65,7 +65,7 @@ export function getPublicPropertyUrl(property: Property, origin = window.locatio
 export function getPropertyShareData(property: Property, origin = window.location.origin) {
   const url = getPublicPropertyUrl(property, origin);
   const image = property.gallery_images?.[0] || property.images;
-  const title = property.ai_posts?.seo?.title || `${property.title} | House & Life`;
+  const title = property.ai_posts?.seo?.title || `${property.title} | ${SITE.name}`;
   const priceText = String(property.transaction_type || '').toLowerCase() === 'cho thuê'
     ? `${Math.round(property.price * 1000 * 100) / 100} triệu/tháng`
     : `${property.price} tỷ`;
@@ -75,7 +75,8 @@ export function getPropertyShareData(property: Property, origin = window.locatio
   const caption = [
     title,
     description,
-    url
+    `Hotline/Zalo: ${CONTACT.phoneDisplay} · ${CONTACT.zalo}`,
+    url,
   ].filter(Boolean).join('\n\n');
 
   return { title, description, image, url, caption };

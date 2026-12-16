@@ -2,7 +2,7 @@ import { AppSettings, ChatMessage } from '../types';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   site_name: 'House & Life',
-  site_url: 'https://bdsdanang.site',
+  site_url: '',
   hotline: '',
   hotline_display: '',
   listing_expiry_days: 30,
@@ -55,6 +55,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export const ASSISTANT_WELCOME_MESSAGE: ChatMessage = {
   role: 'model',
-  content: 'Xin chào! Tôi là Trợ lý AI chính thức của bdsdanang.site. Tôi có thể hỗ trợ bạn tra cứu giỏ hàng bất động sản, khách hàng CRM, hướng dẫn sử dụng tính năng và giải đáp mọi quy định nghiệp vụ trên hệ thống. Bạn cần hỗ trợ gì hôm nay?',
+  content: 'Xin chào! Tôi là Trợ lý AI chính thức của hệ thống. Tôi có thể hỗ trợ bạn tra cứu giỏ hàng bất động sản, khách hàng CRM, hướng dẫn sử dụng tính năng và giải đáp mọi quy định nghiệp vụ trên hệ thống. Bạn cần hỗ trợ gì hôm nay?',
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 };

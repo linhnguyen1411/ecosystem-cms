@@ -3,7 +3,7 @@ import { classifyListingArea, matchListingArea } from '../features/listings/loca
 import { TOOL_BASE, TOOL_DEFS, TOOL_GROUPS } from '../features/tools/toolCatalog';
 
 /**
- * Pillar–cluster IA for bdsdanang.site.
+ * Pillar–cluster IA (domain comes from siteConfig).
  *
  * Flagship: Nam Hòa Xuân (nhà đất lẻ Nam Đà Nẵng). Every entry here is the single
  * source for page copy, price data (dated + sourced), FAQ, map, CTA, listing

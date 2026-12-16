@@ -19,7 +19,7 @@ import {
   buildFaqSchema,
 } from '../seo/schemas';
 import { getSiteOrigin, CONTACT } from '../seo/siteConfig';
-import { trackMessengerClick, trackPhoneClick, trackZaloClick } from '../leadGen/analytics';
+import { trackCtaClick, trackMessengerClick, trackPhoneClick, trackZaloClick } from '../leadGen/analytics';
 import {
   getRelatedAreaLinksForSlug,
   getRelatedProjectLinksForSlug,
@@ -252,6 +252,7 @@ export default function BlogPostPage() {
               <p className="text-body mt-4 max-w-xl text-invest-muted">{cta.description}</p>
               <Link
                 to="/tai-lieu-dau-tu"
+                onClick={() => trackCtaClick('Xem tài liệu đầu tư', 'blog_post_cta', '/tai-lieu-dau-tu')}
                 className="mt-4 inline-block text-sm font-bold text-invest-cta hover:underline"
               >
                 Xem tài liệu đầu tư →

@@ -13,11 +13,20 @@ from ..services.properties import (
     create_property,
     is_public_property,
     property_access_resource,
+    public_property_dto,
     renew_property,
+    sale_status_for,
     serialize_property,
     update_property,
 )
 from ..services.quick_property_parser import parse_quick_property_text
+from ..services.share_templates import (
+    generate_share_templates,
+    list_share_templates,
+    public_property_url,
+    review_share_template,
+)
+from ..services.site_config import get_hotline
 
 router = APIRouter()
 
@@ -256,6 +265,118 @@ def get_property(
     if not ctx.can_access(property_access_resource(prop), "property.read"):
         raise_error(403, "Bạn không có quyền xem bất động sản này.")
     return success(serialize_property(db, prop, include_history=True))
+
+
+def _latest_rejection_reason(db: Session, prop: Property) -> str | None:
+    row = (
+        db.query(PropertyStatusHistory)
+        .filter(
+            PropertyStatusHistory.property_id == prop.id,
+            PropertyStatusHistory.to_status == "rejected",
+        )
+        .order_by(PropertyStatusHistory.changed_at.desc(), PropertyStatusHistory.id.desc())
+        .first()
+    )
+    return row.reason if row and row.reason else None
+
+
+@router.get("/api/properties/{property_id}/preview")
+def preview_property(
+    property_id: str,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    ctx.require_scope("property.read")
+    prop = db.query(Property).filter(Property.id == property_id).first()
+    if not prop:
+        raise_error(404, "Không tìm thấy bất động sản")
+    if not ctx.can_access(property_access_resource(prop), "property.read"):
+        raise_error(403, "Bạn không có quyền xem trước bất động sản này.")
+    return success(
+        {
+            "preview": public_property_dto(db, prop),
+            "preview_mode": True,
+            "property_id": prop.id,
+            "status": prop.status,
+            "sale_status": sale_status_for(prop.status),
+            "is_public": is_public_property(prop),
+            "has_pending_edits": prop.status == "pending",
+            "rejection_reason": _latest_rejection_reason(db, prop),
+            "public_url": public_property_url(db, prop),
+            "hotline": get_hotline(db),
+        }
+    )
+
+
+@router.get("/api/properties/{property_id}/share-templates")
+def get_share_templates_route(
+    property_id: str,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    ctx.require_scope("property.read")
+    prop = db.query(Property).filter(Property.id == property_id).first()
+    if not prop:
+        raise_error(404, "Không tìm thấy bất động sản")
+    if not ctx.can_access(property_access_resource(prop), "property.read"):
+        raise_error(403, "Bạn không có quyền xem mẫu nội dung của bất động sản này.")
+    return success(list_share_templates(prop))
+
+
+@router.post("/api/properties/{property_id}/share-templates/generate")
+def generate_share_templates_route(
+    property_id: str,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    ctx.require_scope("property.write")
+    prop = db.query(Property).filter(Property.id == property_id).first()
+    if not prop:
+        raise_error(404, "Không tìm thấy bất động sản")
+    if not ctx.can_manage(property_access_resource(prop), "property.write"):
+        raise_error(403, "Bạn không có quyền tạo mẫu nội dung cho bất động sản này.")
+    return success(generate_share_templates(db, ctx, prop))
+
+
+def _review_template_route(
+    property_id: str, template_id: str, action: str, reason: str | None,
+    ctx: AuthContext, db: Session,
+):
+    ctx.require_scope("property.distribute")
+    prop = db.query(Property).filter(Property.id == property_id).first()
+    if not prop:
+        raise_error(404, "Không tìm thấy bất động sản")
+    if not ctx.can_access(property_access_resource(prop), "property.distribute"):
+        raise_error(403, "Bạn không có quyền duyệt mẫu nội dung này.")
+    return success(review_share_template(db, ctx, prop, template_id, action, reason))
+
+
+@router.post("/api/properties/{property_id}/share-templates/{template_id}/approve")
+def approve_share_template_route(
+    property_id: str,
+    template_id: str,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    return _review_template_route(property_id, template_id, "approve", None, ctx, db)
+
+
+@router.post("/api/properties/{property_id}/share-templates/{template_id}/reject")
+def reject_share_template_route(
+    property_id: str,
+    template_id: str,
+    body: dict = Body(default={}),
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+):
+    return _review_template_route(
+        property_id,
+        template_id,
+        "reject",
+        str(body.get("reason") or body.get("rejection_reason") or ""),
+        ctx,
+        db,
+    )
 
 
 @router.put("/api/properties/{property_id}")

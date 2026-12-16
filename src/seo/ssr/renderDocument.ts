@@ -1,6 +1,7 @@
 import type { SeoMetadata } from '../types/SeoMetadata';
 import { PageType } from '../types/PageType';
 import { escapeHtml } from './escapeHtml';
+import { SITE } from '../siteConfig';
 
 /** Marks crawler tags the SPA supersedes once React 19 hoists its own head tags. */
 const SSR_HEAD_ATTRIBUTE = 'data-seo-ssr="1"';
@@ -35,7 +36,7 @@ export function renderDocumentWithSeo(input: RenderDocumentInput): string {
     `<meta ${SSR_HEAD_ATTRIBUTE} name="googlebot" content="${escapeHtml(seo.robots)}" />`,
     `<meta ${SSR_HEAD_ATTRIBUTE} property="og:locale" content="${escapeHtml(og.locale || 'vi_VN')}" />`,
     `<meta ${SSR_HEAD_ATTRIBUTE} property="og:type" content="${escapeHtml(og.type || 'website')}" />`,
-    `<meta ${SSR_HEAD_ATTRIBUTE} property="og:site_name" content="${escapeHtml(og.siteName || 'House & Life')}" />`,
+    `<meta ${SSR_HEAD_ATTRIBUTE} property="og:site_name" content="${escapeHtml(og.siteName || SITE.name)}" />`,
     `<meta ${SSR_HEAD_ATTRIBUTE} property="og:url" content="${escapeHtml(og.url || seo.canonical)}" />`,
     `<meta ${SSR_HEAD_ATTRIBUTE} property="og:title" content="${escapeHtml(og.title || seo.title)}" />`,
     `<meta ${SSR_HEAD_ATTRIBUTE} property="og:description" content="${escapeHtml(og.description || seo.description)}" />`,

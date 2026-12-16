@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -6,12 +7,23 @@ from sqlalchemy.orm import Session, sessionmaker
 from .config import get_settings
 
 
+def _strip_prisma_query(url: str) -> str:
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k.lower() != "schema"]
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
 def normalize_database_url(url: str) -> str:
-    if url.startswith("postgresql://"):
-        return "postgresql+psycopg://" + url[len("postgresql://") :]
-    if url.startswith("postgres://"):
-        return "postgresql+psycopg://" + url[len("postgres://") :]
-    return url
+    text = str(url or "").strip()
+    if text.startswith("postgresql://"):
+        text = "postgresql+psycopg://" + text[len("postgresql://") :]
+    elif text.startswith("postgres://"):
+        text = "postgresql+psycopg://" + text[len("postgres://") :]
+    if text.startswith(("postgresql+psycopg://", "postgresql+psycopg2://")):
+        return _strip_prisma_query(text)
+    return text
 
 
 SCHEMAS = {"core": None, "bds": None, "analytics": None}
