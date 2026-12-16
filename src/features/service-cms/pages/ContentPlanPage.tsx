@@ -6,16 +6,13 @@ import {
   type ContentPlan,
   type ContentPlanItem,
 } from '../services/serviceCmsApi';
-import { KpiCard, inputClass, serviceLabel, smallInputClass } from '../components/ui';
+import { KpiCard, SERVICE_ORDER, inputClass, serviceLabel, smallInputClass } from '../components/ui';
 
 type Notify = (message: string, type?: 'success' | 'error' | 'info') => void;
 
 const SERVICES = [
   { value: 'all', label: 'Tất cả dịch vụ' },
-  { value: 'bds', label: 'BĐS' },
-  { value: 'varena', label: 'V-Arena' },
-  { value: 'iqkids', label: 'IQ Kids' },
-  { value: 'farm', label: 'Nông Sản Xanh' },
+  ...SERVICE_ORDER.map(key => ({ value: key, label: serviceLabel(key) })),
 ];
 
 const STATUSES = [
@@ -50,19 +47,34 @@ const DECISIONS = [
 const METRIC_FIELDS = [
   { key: 'views', label: 'Lượt xem' },
   { key: 'clicks', label: 'Click' },
-  { key: 'affiliate_clicks', label: 'Affiliate' },
-  { key: 'leads', label: 'Lead' },
-  { key: 'orders', label: 'Đơn' },
+  { key: 'utility_uses', label: 'Dùng tiện ích' },
+  { key: 'affiliate_clicks', label: 'Click affiliate' },
 ] as const;
+
+const METRIC_SOURCES = [
+  { value: 'not_connected', label: 'Chưa nối dữ liệu' },
+  { value: 'manual', label: 'Nhập tay có kiểm chứng' },
+  { value: 'connected', label: 'Đã nối đo lường' },
+];
 
 function num(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
 
-function text(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  return String(value);
+function formatTime(value?: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Saigon',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
 }
 
 type Draft = {
@@ -124,13 +136,15 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
     return plan.items.filter(item => item.service_key === serviceFilter);
   }, [plan, serviceFilter]);
 
-  const summary = useMemo(() => {
+  const steps = useMemo(() => {
     const published = items.filter(item => item.status === 'published').length;
     const decided = items.filter(item => item.decision !== 'pending').length;
     const keep = items.filter(item => item.decision === 'keep').length;
     const fix = items.filter(item => item.decision === 'fix').length;
     const stop = items.filter(item => item.decision === 'stop').length;
-    return { total: items.length, published, decided, keep, fix, stop };
+    const notConnected = items.filter(item => (item.metrics_source || 'not_connected') === 'not_connected').length;
+    const days = new Set(items.map(item => item.day));
+    return { published, decided, keep, fix, stop, notConnected, days: days.size };
   }, [items]);
 
   const startEdit = (item: ContentPlanItem) => {
@@ -148,7 +162,12 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
     setSaving(true);
     try {
       const metrics: Record<string, number> = {};
+      const isConnected = draft.metrics_source !== 'not_connected';
       for (const field of METRIC_FIELDS) {
+        if (!isConnected) {
+          metrics[field.key] = 0;
+          continue;
+        }
         const value = Number(draft.metrics[field.key] ?? 0);
         if (!Number.isFinite(value) || value < 0) {
           onNotify(`Chỉ số ${field.label} phải là số nguyên không âm.`, 'error');
@@ -162,7 +181,7 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
         approval_status: draft.approval_status,
         distribution_source: draft.distribution_source,
         metrics,
-        metrics_source: draft.metrics_source || 'manual',
+        metrics_source: draft.metrics_source || 'not_connected',
         decision: draft.decision,
         decision_note: draft.decision_note,
       });
@@ -177,18 +196,23 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-            <CalendarCheck className="h-5 w-5 text-rose-400" /> Kế hoạch nội dung thử nghiệm 14 ngày
+            <CalendarCheck className="h-5 w-5 shrink-0 text-rose-400" /> Kế hoạch nội dung 14 ngày
           </h2>
           <p className="text-xs text-slate-400">
-            Kế hoạch dạng nháp/chờ duyệt chính xác từng chữ; chỉ đánh dấu đã đăng sau khi duyệt. Link đích BĐS gắn UTM để đo theo bài/dịch vụ.
+            Kế hoạch dạng nháp/chờ duyệt chính xác từng chữ; chỉ đánh dấu đã đăng sau khi duyệt. Chỉ số theo dõi: lượt
+            xem, click, dùng tiện ích, click affiliate và chất lượng truy cập. Chỉ gắn liên kết BĐS khi thực sự liên quan.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={serviceFilter} onChange={e => setServiceFilter(e.target.value)} className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-white">
+          <select
+            value={serviceFilter}
+            onChange={e => setServiceFilter(e.target.value)}
+            className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-white"
+          >
             {SERVICES.map(item => (
               <option key={item.value} value={item.value}>
                 {item.label}
@@ -211,29 +235,30 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             <KpiCard label="Bắt đầu" value={<span className="text-base">{plan.start_date}</span>} />
-            <KpiCard label="Ngày đánh giá" value={<span className="text-base">{plan.review_date}</span>} hint="Sau 14 ngày" />
-            <KpiCard label="Mục trong kế hoạch" value={summary.total} />
-            <KpiCard label="Đã đăng" value={summary.published} accent="text-emerald-300" />
-            <KpiCard label="Giữ" value={summary.keep} accent="text-emerald-300" />
-            <KpiCard label="Sửa" value={summary.fix} accent="text-amber-300" />
-            <KpiCard label="Dừng" value={summary.stop} accent="text-rose-300" />
+            <KpiCard label="Ngày đánh giá" value={<span className="text-base">{plan.review_date}</span>} hint={`Sau ${plan.total_days} ngày`} />
+            <KpiCard label="Mục trong kế hoạch" value={items.length} hint={`${steps.days} ngày có nội dung`} />
+            <KpiCard label="Chưa nối số liệu" value={steps.notConnected} accent="text-amber-300" />
+            <KpiCard label="Đã đăng" value={steps.published} accent="text-emerald-300" />
+            <KpiCard label="Giữ / Sửa / Dừng" value={`${steps.keep} / ${steps.fix} / ${steps.stop}`} />
+            <KpiCard label="Đã quyết định" value={steps.decided} hint="Dựa trên số liệu thật" />
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/30 px-3 py-2 text-[11px] text-slate-400">
-            Quy tắc quyết định: {plan.decision_rule} · Nguồn kế hoạch: {plan.source === 'stored' ? 'đã lưu' : 'mặc định'} · Cập nhật:{' '}
-            {plan.updated_at || '—'}
+            Quy tắc quyết định: {plan.decision_rule} · Nguồn kế hoạch: {plan.source === 'stored' ? 'đã lưu' : 'mặc định'} ·
+            Cập nhật: {formatTime(plan.updated_at)}
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
-            <h3 className="mb-2 text-sm font-bold text-white">Lịch nội dung ({items.length})</h3>
+          <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
+            <h3 className="mb-2 text-sm font-bold text-white">Lịch nội dung ({items.length} mục)</h3>
             {items.length === 0 ? (
               <p className="text-xs text-slate-500">Không có mục nào cho dịch vụ này.</p>
             ) : (
               <div className="space-y-2">
                 {items.map(item => {
                   const isEditing = editingId === item.id;
+                  const notConnected = (item.metrics_source || 'not_connected') === 'not_connected';
                   return (
-                    <div key={item.id} className="rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+                    <div key={item.id} className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/50 p-3">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -273,17 +298,31 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
                               {DECISIONS.find(d => d.value === item.decision)?.label || item.decision}
                             </span>
                           </div>
-                          <p className="mt-1 text-sm font-semibold text-white">{item.title}</p>
-                          <p className="mt-0.5 text-[11px] text-slate-400">
-                            Kênh: {item.channel || '—'} · Phân phối: {item.distribution_source || '—'} · Đích BĐS:{' '}
-                            <span className="font-mono">{item.target_bds_url || '—'}</span>
+                          <p className="mt-1 break-words text-sm font-semibold text-white">{item.title}</p>
+                          <p className="mt-0.5 break-words text-[11px] text-slate-400">
+                            Kênh: {item.channel || '—'} · Phân phối: {item.distribution_source || '—'} · Trang đích liên
+                            quan:{' '}
+                            <span className="break-all font-mono">
+                              {item.target_bds_url || 'Không gắn liên kết BĐS'}
+                            </span>
                           </p>
-                          <p className="mt-0.5 text-[11px] text-slate-400">
-                            Xem {num(item.metrics.views)} · Click {num(item.metrics.clicks)} · Affiliate{' '}
-                            {num(item.metrics.affiliate_clicks)} · Lead {num(item.metrics.leads)} · Đơn {num(item.metrics.orders)}{' '}
-                            · Nguồn số liệu: <span className="font-mono">{item.metrics_source || '—'}</span>
-                          </p>
-                          {item.decision_note && <p className="mt-0.5 text-[11px] text-slate-500">Ghi chú: {item.decision_note}</p>}
+                          {notConnected ? (
+                            <p className="mt-0.5 text-[11px] font-semibold text-amber-300/90">
+                              Chưa nối dữ liệu số liệu cho mục này.
+                            </p>
+                          ) : (
+                            <p className="mt-0.5 break-words text-[11px] text-slate-400">
+                              Xem {num(item.metrics.views)} · Click {num(item.metrics.clicks)} · Dùng tiện ích{' '}
+                              {num(item.metrics.utility_uses)} · Click affiliate {num(item.metrics.affiliate_clicks)} · Nguồn
+                              số liệu:{' '}
+                              <span className="font-mono">
+                                {METRIC_SOURCES.find(s => s.value === item.metrics_source)?.label || item.metrics_source}
+                              </span>
+                            </p>
+                          )}
+                          {item.decision_note && (
+                            <p className="mt-0.5 break-words text-[11px] text-slate-500">Ghi chú: {item.decision_note}</p>
+                          )}
                         </div>
                         <div className="flex shrink-0 gap-1.5">
                           {isEditing ? (
@@ -308,7 +347,7 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
 
                       {isEditing && draft && (
                         <div className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-                          <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
+                          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                             <div className="space-y-1">
                               <label className="text-[11px] font-semibold text-slate-400">Trạng thái đăng</label>
                               <select
@@ -323,7 +362,7 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
                                 ))}
                               </select>
                             </div>
-                            <div className="space-y-1 md:col-span-2">
+                            <div className="space-y-1">
                               <label className="text-[11px] font-semibold text-slate-400">Duyệt nội dung</label>
                               <select
                                 value={draft.approval_status}
@@ -336,14 +375,6 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
                                   </option>
                                 ))}
                               </select>
-                            </div>
-                            <div className="space-y-1 md:col-span-2">
-                              <label className="text-[11px] font-semibold text-slate-400">Nguồn phân phối</label>
-                              <input
-                                value={draft.distribution_source}
-                                onChange={e => setDraft({ ...draft, distribution_source: e.target.value })}
-                                className={smallInputClass}
-                              />
                             </div>
                             <div className="space-y-1">
                               <label className="text-[11px] font-semibold text-slate-400">Quyết định</label>
@@ -359,25 +390,14 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
                                 ))}
                               </select>
                             </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
-                            {METRIC_FIELDS.map(field => (
-                              <div key={field.key} className="space-y-1">
-                                <label className="text-[11px] font-semibold text-slate-400">{field.label}</label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  value={draft.metrics[field.key] ?? '0'}
-                                  onChange={e =>
-                                    setDraft({
-                                      ...draft,
-                                      metrics: { ...draft.metrics, [field.key]: e.target.value },
-                                    })
-                                  }
-                                  className={smallInputClass}
-                                />
-                              </div>
-                            ))}
+                            <div className="space-y-1 md:col-span-2">
+                              <label className="text-[11px] font-semibold text-slate-400">Nguồn phân phối</label>
+                              <input
+                                value={draft.distribution_source}
+                                onChange={e => setDraft({ ...draft, distribution_source: e.target.value })}
+                                className={smallInputClass}
+                              />
+                            </div>
                             <div className="space-y-1">
                               <label className="text-[11px] font-semibold text-slate-400">Nguồn số liệu</label>
                               <select
@@ -385,13 +405,40 @@ export default function ContentPlanPage({ onNotify }: { onNotify: Notify }) {
                                 onChange={e => setDraft({ ...draft, metrics_source: e.target.value })}
                                 className={smallInputClass}
                               >
-                                <option value="not_connected">Chưa nối</option>
-                                <option value="sample">Dữ liệu mẫu</option>
-                                <option value="manual">Nhập tay có kiểm chứng</option>
-                                <option value="analytics">Đo lường CMS</option>
+                                {METRIC_SOURCES.map(option => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
                               </select>
                             </div>
                           </div>
+                          {draft.metrics_source === 'not_connected' ? (
+                            <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-2 py-1.5 text-[11px] text-amber-200/90">
+                              Chưa nối dữ liệu: không hiển thị số 0 như số đo thật. Chọn nguồn số liệu khác nếu có số liệu
+                              nhập tay/đã kết nối.
+                            </p>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                              {METRIC_FIELDS.map(field => (
+                                <div key={field.key} className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-400">{field.label}</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={draft.metrics[field.key] ?? '0'}
+                                    onChange={e =>
+                                      setDraft({
+                                        ...draft,
+                                        metrics: { ...draft.metrics, [field.key]: e.target.value },
+                                      })
+                                    }
+                                    className={smallInputClass}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          )}
                           <div className="space-y-1">
                             <label className="text-[11px] font-semibold text-slate-400">Ghi chú quyết định</label>
                             <input

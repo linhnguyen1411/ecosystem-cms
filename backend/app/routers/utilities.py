@@ -73,6 +73,7 @@ def calculate_utility_route(
         referrer_header=request.headers.get("referer"),
         client_ip=request.client.host if request.client else None,
         query_params=request.query_params,
+        host=request.headers.get("host"),
     )
     fields["entity_type"] = "utility"
     fields["entity_id"] = canonical_key

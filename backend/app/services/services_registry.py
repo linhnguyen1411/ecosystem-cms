@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..models import SiteProduct
 from ..responses import raise_error
 
-SERVICE_KEYS = ("bds", "varena", "iqkids", "farm")
+SERVICE_KEYS = ("bds", "varena", "farm", "iqkids")
 
 DEFAULT_SERVICES = (
     {
@@ -22,6 +22,7 @@ DEFAULT_SERVICES = (
         "config": {
             "path": "/",
             "features": {},
+            "public_url": "",
             "admin_url": "",
             "admin_enabled": False,
             "hotline": "",
@@ -37,21 +38,7 @@ DEFAULT_SERVICES = (
         "config": {
             "path": "/varena",
             "features": {},
-            "admin_url": "",
-            "admin_enabled": False,
-            "hotline": "",
-            "notes": "",
-        },
-    },
-    {
-        "key": "iqkids",
-        "name": "IQ Kids",
-        "kind": "satellite",
-        "status": "planned",
-        "path": "/iqkids",
-        "config": {
-            "path": "/iqkids",
-            "features": {},
+            "public_url": "",
             "admin_url": "",
             "admin_enabled": False,
             "hotline": "",
@@ -67,6 +54,23 @@ DEFAULT_SERVICES = (
         "config": {
             "path": "/farm",
             "features": {},
+            "public_url": "",
+            "admin_url": "",
+            "admin_enabled": False,
+            "hotline": "",
+            "notes": "",
+        },
+    },
+    {
+        "key": "iqkids",
+        "name": "IQ Kids",
+        "kind": "satellite",
+        "status": "planned",
+        "path": "/iqkids",
+        "config": {
+            "path": "/iqkids",
+            "features": {},
+            "public_url": "",
             "admin_url": "",
             "admin_enabled": False,
             "hotline": "",
@@ -107,6 +111,18 @@ def normalize_admin_url(value: str | None) -> str:
     return raw[:500]
 
 
+def normalize_public_url(value: str | None) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    parsed = urlparse(raw)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise_error(400, "URL công khai phải bắt đầu bằng http:// hoặc https://.")
+    if parsed.username or parsed.password:
+        raise_error(400, "URL công khai không được chứa thông tin đăng nhập.")
+    return raw.rstrip("/")[:500]
+
+
 def normalize_service_key(value: str | None) -> str:
     key = str(value or "").strip().lower()
     if not key:
@@ -120,6 +136,8 @@ def normalize_service_config(existing: dict | None, updates: dict) -> dict:
     config = dict(existing or {})
     if "admin_url" in updates:
         config["admin_url"] = normalize_admin_url(updates.get("admin_url"))
+    if "public_url" in updates:
+        config["public_url"] = normalize_public_url(updates.get("public_url"))
     if "admin_enabled" in updates:
         raw = updates.get("admin_enabled")
         if not isinstance(raw, bool):
@@ -169,6 +187,7 @@ def _serialize_service(
         "status": status,
         "path": merged.get("path") or "/",
         "features": features,
+        "public_url": merged.get("public_url") or "",
         "admin_url": merged.get("admin_url") or "",
         "admin_enabled": bool(merged.get("admin_enabled")),
         "hotline": merged.get("hotline") or "",

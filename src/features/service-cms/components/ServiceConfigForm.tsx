@@ -22,6 +22,7 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
   const [kind, setKind] = useState(service.kind || 'satellite');
   const [status, setStatus] = useState(service.status || 'planned');
   const [hotline, setHotline] = useState(service.hotline || '');
+  const [publicUrl, setPublicUrl] = useState(service.public_url || '');
   const [adminUrl, setAdminUrl] = useState(service.admin_url || '');
   const [adminEnabled, setAdminEnabled] = useState(Boolean(service.admin_enabled));
   const [notes, setNotes] = useState(service.notes || '');
@@ -33,6 +34,7 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
     setKind(service.kind || 'satellite');
     setStatus(service.status || 'planned');
     setHotline(service.hotline || '');
+    setPublicUrl(service.public_url || '');
     setAdminUrl(service.admin_url || '');
     setAdminEnabled(Boolean(service.admin_enabled));
     setNotes(service.notes || '');
@@ -55,6 +57,7 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
         kind,
         status,
         hotline: hotline.trim(),
+        public_url: publicUrl.trim(),
         admin_url: adminUrl.trim(),
         admin_enabled: adminEnabled,
         notes: notes.trim(),
@@ -70,7 +73,7 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-3">
+    <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/50 p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-white">Cấu hình dịch vụ {service.name}</h3>
         {onClose && (
@@ -80,15 +83,15 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
         )}
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="space-y-1 text-[11px] font-semibold text-slate-400">
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400">
           Tên dịch vụ
           <input value={name} onChange={e => setName(e.target.value)} className={inputClass} />
         </label>
-        <label className="space-y-1 text-[11px] font-semibold text-slate-400">
-          Tên miền (chỉ lưu cấu hình, chưa đổi DNS/nginx)
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400">
+          Tên miền (chỉ lưu cấu hình, không đổi DNS/nginx)
           <input value={domain} onChange={e => setDomain(e.target.value)} placeholder="vidu.com" className={inputClass} />
         </label>
-        <label className="space-y-1 text-[11px] font-semibold text-slate-400">
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400">
           Loại
           <select value={kind} onChange={e => setKind(e.target.value)} className={inputClass}>
             <option value="flagship">Mũi nhọn</option>
@@ -96,7 +99,7 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
             <option value="internal">Nội bộ</option>
           </select>
         </label>
-        <label className="space-y-1 text-[11px] font-semibold text-slate-400">
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400">
           Trạng thái
           <select value={status} onChange={e => setStatus(e.target.value)} className={inputClass}>
             <option value="active">Đang hoạt động</option>
@@ -104,11 +107,20 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
             <option value="inactive">Tạm tắt</option>
           </select>
         </label>
-        <label className="space-y-1 text-[11px] font-semibold text-slate-400">
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400">
           Hotline
-          <input value={hotline} onChange={e => setHotline(e.target.value)} placeholder="0905..." className={inputClass} />
+          <input value={hotline} onChange={e => setHotline(e.target.value)} placeholder="Số hotline công khai" className={inputClass} />
         </label>
-        <label className="space-y-1 text-[11px] font-semibold text-slate-400 sm:col-span-2 lg:col-span-2">
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400 sm:col-span-1">
+          URL công khai của dịch vụ
+          <input
+            value={publicUrl}
+            onChange={e => setPublicUrl(e.target.value)}
+            placeholder="https://vidu.com"
+            className={inputClass}
+          />
+        </label>
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400">
           URL quản trị riêng của dịch vụ
           <input
             value={adminUrl}
@@ -117,7 +129,7 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
             className={inputClass}
           />
         </label>
-        <label className="space-y-1 text-[11px] font-semibold text-slate-400">
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400">
           Bật nút sang quản trị riêng
           <select
             value={adminEnabled ? 'on' : 'off'}
@@ -128,14 +140,14 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
             <option value="on">Bật</option>
           </select>
         </label>
-        <label className="space-y-1 text-[11px] font-semibold text-slate-400 sm:col-span-2 lg:col-span-3">
+        <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400 sm:col-span-2 lg:col-span-4">
           Ghi chú
           <input value={notes} onChange={e => setNotes(e.target.value)} className={inputClass} />
         </label>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] text-slate-500">
-          Thay đổi chỉ lưu trong CMS local. Không tự động sửa DNS, TLS, vhost hay dữ liệu production.
+          Thay đổi chỉ lưu cấu hình trong CMS staging. Không tự động sửa DNS, TLS, nginx hay dữ liệu production.
         </p>
         <button
           type="button"

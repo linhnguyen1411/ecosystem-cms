@@ -45,6 +45,8 @@ export type Deal = {
   score_reasons: string[];
   expiring_soon: boolean;
   disclosure?: string;
+  is_test?: boolean;
+  click_url?: string;
 };
 
 export type DealListResponse = {
@@ -104,11 +106,14 @@ export type DealAssignment = {
 
 export type DealSummary = {
   total_deals: number;
+  real_deals: number;
+  test_deals: number;
   total_carts: number;
   total_assignments: number;
   hidden_reasons: Record<string, number>;
   max_age_hours: number;
-  by_service: Record<string, { total: number; visible: number; hidden: number }>;
+  evaluated_at?: string;
+  by_service: Record<string, { total: number; visible: number; hidden: number; test: number; real: number }>;
 };
 
 export type DealWidgetPayload = {
@@ -148,6 +153,8 @@ export type DealEmbed = {
   api_url: string;
   script_url: string;
   disclosure: string;
+  environment: 'staging' | 'production' | string;
+  is_production_ready: boolean;
   note: string;
 };
 

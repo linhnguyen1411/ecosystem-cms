@@ -119,27 +119,122 @@ def is_view_event(event_type: str | None) -> bool:
     return text in VIEW_EVENT_TYPES or text.endswith("_view")
 
 
+SAMPLE_PATTERN = re.compile(r"(dev[-_]?seed|\bseed(?:ed)?\b|\bsample\b|mau-staging)", re.IGNORECASE)
+SMOKE_PATTERN = re.compile(r"(\bsmoke\b|smoke[_-]|staging|\btest\b|^test[_-]|\bqa\b|mock)", re.IGNORECASE)
+STAGING_HOSTS = ("112.213.87.124", ":3180", "localhost", "127.0.0.1")
+
+UTILITY_KEY_ALIASES = {
+    "loan": "tinh-lai-vay",
+    "tinh_lai_vay": "tinh-lai-vay",
+    "lai-vay": "tinh-lai-vay",
+    "tinh-lai-vay": "tinh-lai-vay",
+}
+
+
+def normalize_utility_key(value) -> str | None:
+    text = str(value or "").strip().lower()
+    if not text:
+        return None
+    return UTILITY_KEY_ALIASES.get(text, text)
+
+
+def _is_test_host(value: str) -> bool:
+    lowered = str(value or "").strip().lower()
+    if not lowered:
+        return False
+    return any(marker in lowered for marker in STAGING_HOSTS)
+
+
 def event_provenance(event: AnalyticsEvent) -> str:
-    """Phân biệt dữ liệu thật và dữ liệu mẫu/seeded (không đoán nếu thiếu dấu hiệu)."""
+    """Phân loại real / sample / smoke — chỉ 'real' được tính vào KPI."""
     metadata = event.meta if isinstance(event.meta, dict) else {}
     if metadata.get("seeded") is True or metadata.get("sample") is True:
         return "sample"
-    if str(event.utm_source or "").strip().lower() == "dev-seed":
+    path = str(event.page_path or metadata.get("landing_page") or "").strip().lower()
+    if path.startswith("/mau-staging"):
         return "sample"
-    if str(event.session_id or "").startswith("dev-seed"):
+    values = [
+        event.session_id,
+        event.visitor_id,
+        event.utm_source,
+        event.utm_medium,
+        event.utm_campaign,
+    ]
+    for key in (
+        "slug",
+        "deal_id",
+        "affiliate_link_slug",
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_content",
+        "session_id",
+        "smoke",
+        "test",
+    ):
+        value = metadata.get(key)
+        if value is not None and not isinstance(value, (dict, list)):
+            values.append(value)
+    joined = " ".join(str(item or "") for item in values).strip()
+    if joined and SAMPLE_PATTERN.search(joined):
         return "sample"
+    if joined and SMOKE_PATTERN.search(joined):
+        return "smoke"
+    hosts = [metadata.get("host"), event.referrer]
+    if any(_is_test_host(str(host or "")) for host in hosts):
+        return "smoke"
     return "real"
 
 
+CHANNEL_MAP = (
+    ("facebook", ("facebook", "fb.", "fb.com", "meta", "messenger")),
+    ("zalo", ("zalo",)),
+    ("google", ("google", "adwords", "gdn", "seo", "organic")),
+    ("tiktok", ("tiktok",)),
+    ("youtube", ("youtube", "yt.be")),
+)
+
+
+def _normalize_channel_token(value) -> str:
+    text = str(value or "").strip().lower()
+    if not text:
+        return ""
+    if _is_test_host(text) or "://" in text or "/" in text:
+        return ""
+    if SMOKE_PATTERN.search(text) or SAMPLE_PATTERN.search(text):
+        return ""
+    for channel, markers in CHANNEL_MAP:
+        if any(marker in text for marker in markers):
+            return channel
+    if text in ("direct", "none", "(direct)", "direct traffic"):
+        return "direct"
+    if text in ("referral", "refer", "referrer"):
+        return "referral"
+    if text in ("email", "newsletter", "mail"):
+        return "email"
+    if text in ("cpc", "paid", "paid_search", "paid_social", "social"):
+        return text
+    return ""
+
+
 def source_from_event(event: AnalyticsEvent) -> str:
-    if event.utm_source:
-        return str(event.utm_source).strip().lower()
     metadata = event.meta if isinstance(event.meta, dict) else {}
-    explicit = metadata.get("source") or metadata.get("utm_source")
-    if explicit:
-        return str(explicit).strip().lower()
+    for candidate in (event.utm_source, metadata.get("source"), metadata.get("utm_source")):
+        text = str(candidate or "").strip().lower()
+        if not text or _is_test_host(text) or SMOKE_PATTERN.search(text) or SAMPLE_PATTERN.search(text):
+            continue
+        for channel, markers in CHANNEL_MAP:
+            if any(marker in text for marker in markers):
+                return channel
+        if "://" in text or ":" in text:
+            parsed = urlparse(text if "://" in text else f"//{text}")
+            host = parsed.netloc.lower() or parsed.hostname or ""
+            if host and not _is_test_host(host):
+                return host
+            continue
+        return text[:64]
     referrer = str(event.referrer or "").strip()
-    if referrer:
+    if referrer and not _is_test_host(referrer):
         host = urlparse(referrer).netloc.lower() or referrer.lower()
         if "facebook" in host or host.startswith("fb.") or "fb.com" in host:
             return "facebook"
@@ -149,26 +244,30 @@ def source_from_event(event: AnalyticsEvent) -> str:
             return "google"
         if "tiktok" in host:
             return "tiktok"
-        return host
+        if "youtube" in host:
+            return "youtube"
+        if host:
+            return host[:64]
     return "direct"
 
 
 def channel_from_event(event: AnalyticsEvent) -> str:
     metadata = event.meta if isinstance(event.meta, dict) else {}
-    explicit = metadata.get("channel") or metadata.get("utm_medium")
-    if explicit:
-        return str(explicit).strip().lower()
     source = source_from_event(event)
-    medium = str(event.utm_medium or "").strip().lower()
-    if "facebook" in source or "facebook" in medium or source.startswith("fb."):
-        return "facebook"
-    if "zalo" in source or "zalo" in medium:
-        return "zalo"
-    if "google" in source or "google" in medium:
-        return "google"
-    if "tiktok" in source or "tiktok" in medium:
-        return "tiktok"
-    return source
+    if source in ("facebook", "zalo", "google", "tiktok", "youtube"):
+        return source
+    for candidate in (
+        metadata.get("channel"),
+        metadata.get("utm_medium"),
+        event.utm_medium,
+    ):
+        normalized = _normalize_channel_token(candidate)
+        if normalized:
+            return normalized
+    referrer = str(event.referrer or "").strip()
+    if referrer and not _is_test_host(referrer) and source != "direct":
+        return "referral"
+    return "direct"
 
 
 def _truncate(value, limit: int = 255) -> str | None:
@@ -195,6 +294,7 @@ def build_event_fields(
     client_ip: str | None = None,
     query_params=None,
     base: dict | None = None,
+    host: str | None = None,
 ) -> dict:
     payload = dict(base or {})
     if isinstance(body, dict):
@@ -281,6 +381,9 @@ def build_event_fields(
             entity_type, entity_id = "article", _truncate(article_id, 128)
         elif utility_key not in (None, ""):
             entity_type, entity_id = "utility", _truncate(utility_key, 128)
+
+    if host and _is_test_host(host) and not metadata.get("host"):
+        metadata["host"] = str(host).strip().lower()[:128]
 
     query = query_params or {}
     utm_source = _first(

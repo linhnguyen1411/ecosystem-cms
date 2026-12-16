@@ -404,3 +404,77 @@ def test_deal_click_counts_then_redirects_with_tags(client, db_session, admin_he
     slugs = {row["slug"]: row for row in dash["affiliate"]["links"]}
     link_row = slugs[visible["affiliate_link_slug"]]
     assert link_row["clicks"] == 1 and link_row["real_clicks"] == 1
+
+
+def test_test_deals_are_hidden_rejected_from_cart_and_embed_staging_note(client, db_session, admin_headers):
+    imported = _import(
+        client,
+        admin_headers,
+        items=[
+            _item(
+                "smoke-1",
+                "s1",
+                name="[SMOKE TEST] Sản phẩm thử",
+                affiliate_link="https://example.com/smoke",
+            )
+        ],
+    )
+    deal = imported["deals"][0]
+    assert deal["is_test"] is True
+    assert deal["is_visible"] is False
+    assert any("kiểm thử" in reason for reason in deal["hidden_reasons"])
+
+    summary = client.get("/api/deal-vault/summary", headers=admin_headers).json()["data"]
+    assert summary["test_deals"] == 1
+    assert summary["real_deals"] == 0
+    assert summary["by_service"]["bds"]["test"] == 1
+
+    cart = client.post(
+        "/api/deal-vault/carts",
+        headers=admin_headers,
+        json={"service_key": "bds", "name": "Giỏ thật", "deal_ids": [deal["id"]]},
+    )
+    assert cart.status_code == 400
+    assert "kiểm thử" in cart.text
+
+    assignment = client.post(
+        "/api/deal-vault/assignments",
+        headers=admin_headers,
+        json={"placement_code": "bds:trang-chinh", "cart_id": "cart-x"},
+    )
+    assert assignment.status_code in (400, 404)
+
+    # Không còn deal thật -> widget không được lộ deal smoke dù có dữ liệu cũ.
+    widget = client.get("/api/public/deal-widget?placement=bds:trang-chinh")
+    assert widget.status_code == 200
+    assert widget.json()["items"] == []
+    assert all(item["is_test"] is False for item in widget.json().get("items", []))
+
+    embed = client.get("/api/deal-vault/placements/bds:trang-chinh/embed", headers=admin_headers)
+    assert embed.status_code == 200
+    edata = embed.json()["data"]
+    assert edata["environment"] == "staging"
+    assert edata["is_production_ready"] is False
+    assert "staging" in edata["note"]
+
+    import os
+
+    old = os.environ.get("CMS_PUBLIC_URL")
+    os.environ["CMS_PUBLIC_URL"] = "https://cms.example.com"
+    try:
+        prod_embed = client.get(
+            "/api/deal-vault/placements/bds:trang-chinh/embed", headers=admin_headers
+        ).json()["data"]
+        assert prod_embed["environment"] == "production"
+        assert prod_embed["is_production_ready"] is True
+        assert "https://cms.example.com/widgets/deal-widget.js" in prod_embed["embed_html"]
+    finally:
+        if old is None:
+            os.environ.pop("CMS_PUBLIC_URL", None)
+        else:
+            os.environ["CMS_PUBLIC_URL"] = old
+
+    status = client.get("/api/deal-vault/providers", headers=admin_headers).json()["data"]
+    joined = " ".join(str(item.get("message") or item.get("note") or "") for item in status["providers"])
+    assert "SHOPEE_AFFILIATE_APP_ID" not in joined
+    assert "ACCESSTRADE_API_KEY" not in joined

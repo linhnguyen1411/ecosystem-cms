@@ -1,875 +1,682 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
-  CalendarCheck,
+  CheckCircle2,
+  Circle,
   ExternalLink,
-  Globe,
   RefreshCw,
   Settings as SettingsIcon,
-  ShieldCheck,
-  TrendingUp,
 } from 'lucide-react';
 import {
   getServiceDashboard,
   getServiceHealthOne,
   getServiceOverview,
+  type CmsHealth,
   type ServiceConfig,
   type ServiceDashboard,
+  type ServiceHealth,
   type ServiceOverview,
+  type ServiceOverviewCard,
 } from '../services/serviceCmsApi';
-import ServiceConfigForm from '../components/ServiceConfigForm';
 import {
   DataNoteBanner,
   HealthBadge,
   KpiCard,
+  SERVICE_ORDER,
   StatusBadge,
-  dataStatusMeta,
+  healthMeta,
   serviceLabel,
 } from '../components/ui';
+import ServiceConfigForm from '../components/ServiceConfigForm';
 
 type Notify = (message: string, type?: 'success' | 'error' | 'info') => void;
 
 type Props = {
-  serviceKey?: string;
   onNotify: Notify;
-  onSelectTab?: (tab: string) => void;
+  onSelectTab: (tab: string) => void;
+  serviceKey?: string;
 };
 
-const SERVICE_KEYS = ['bds', 'varena', 'iqkids', 'farm'];
-const PERIOD_OPTIONS = [7, 14, 30, 90];
+function formatTime(value?: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Saigon',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+function formatDate(value?: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Saigon',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
 
 function num(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
 
-function text(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  return String(value);
+function adminReason(card: ServiceOverviewCard | ServiceConfig): string {
+  const adminUrl = 'admin_ready' in card ? card.admin_url : card.admin_url;
+  const enabled = card.admin_enabled;
+  if (!adminUrl) return 'Chưa cấu hình URL quản trị riêng';
+  if (!enabled) return 'Nút quản trị riêng đang tắt trong cấu hình';
+  return '';
 }
 
-function AdminNavButton({
-  service,
-  size = 'sm',
-}: {
-  service: Pick<ServiceConfig, 'admin_url' | 'admin_enabled' | 'name'>;
-  size?: 'sm' | 'xs';
-}) {
-  const enabled = Boolean(service.admin_enabled && service.admin_url);
-  const cls =
-    size === 'xs'
-      ? 'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold'
-      : 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold';
-  if (enabled) {
+function AdminNavButton({ service, compact = false }: { service: ServiceOverviewCard | ServiceConfig; compact?: boolean }) {
+  const ready = 'admin_ready' in service ? service.admin_ready : Boolean(service.admin_url && service.admin_enabled);
+  const reason = ready ? '' : adminReason(service);
+  const base =
+    'inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-all';
+  if (ready) {
     return (
       <a
         href={service.admin_url}
         target="_blank"
         rel="noopener noreferrer"
-        className={`${cls} bg-rose-500 text-white hover:bg-rose-600`}
+        className={`${base} border-rose-500/50 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25`}
       >
-        Quản trị riêng <ExternalLink className="h-3.5 w-3.5" />
+        <ExternalLink className="h-3.5 w-3.5" /> Quản trị riêng
       </a>
     );
   }
   return (
-    <span
-      title={
-        !service.admin_url
-          ? 'Chưa cấu hình URL quản trị riêng'
-          : 'Nút điều hướng quản trị riêng đang tắt'
-      }
-      className={`${cls} cursor-not-allowed border border-slate-800 bg-slate-900/60 text-slate-500`}
-    >
-      Quản trị riêng <ExternalLink className="h-3.5 w-3.5" />
+    <span className="inline-flex min-w-0 flex-col items-start gap-0.5">
+      <button
+        type="button"
+        disabled
+        title={reason}
+        className={`${base} cursor-not-allowed border-slate-800 bg-slate-900/60 text-slate-500`}
+      >
+        <ExternalLink className="h-3.5 w-3.5" /> Quản trị riêng
+      </button>
+      {!compact && <span className="text-[10px] leading-tight text-slate-500">{reason}</span>}
     </span>
   );
 }
 
-function BarList({
-  title,
-  rows,
-  labelKey,
-  items,
-}: {
-  title: string;
-  rows: Array<Record<string, unknown>>;
-  labelKey: string;
-  items: Array<{ key: string; label: string; color?: string }>;
-}) {
-  const max = Math.max(1, ...rows.map(row => Math.max(...items.map(item => num(row[item.key])))));
-  return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
-      <h3 className="mb-2 text-sm font-bold text-white">{title}</h3>
-      {rows.length === 0 ? (
-        <p className="text-xs text-slate-500">Chưa có sự kiện trong kỳ.</p>
-      ) : (
-        <div className="space-y-2">
-          {rows.map((row, index) => (
-            <div key={index} className="space-y-1">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate text-slate-300">{text(row[labelKey]) || '(không rõ)'}</span>
-                <span className="shrink-0 text-slate-500">
-                  {items.map(item => `${item.label} ${num(row[item.key])}`).join(' · ')}
-                </span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-rose-500"
-                  style={{ width: `${Math.min(100, (Math.max(...items.map(item => num(row[item.key]))) / max) * 100)}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SimpleTable({
-  title,
-  rows,
-  columns,
-}: {
-  title: string;
-  rows: Array<Record<string, unknown>>;
-  columns: Array<{ key: string; label: string; render?: (row: Record<string, unknown>) => ReactNode }>;
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
-      <h3 className="mb-2 text-sm font-bold text-white">{title}</h3>
-      {rows.length === 0 ? (
-        <p className="text-xs text-slate-500">Chưa có dữ liệu.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-xs">
-            <thead className="text-[11px] uppercase text-slate-500">
-              <tr>
-                {columns.map(col => (
-                  <th key={col.key} className="whitespace-nowrap px-2 py-1.5 font-semibold">
-                    {col.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/70 text-slate-300">
-              {rows.map((row, index) => (
-                <tr key={index}>
-                  {columns.map(col => (
-                    <td key={col.key} className="whitespace-nowrap px-2 py-1.5">
-                      {col.render ? col.render(row) : text(row[col.key]) || '—'}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function HealthPanel({
-  serviceKey,
   health,
-  onProbe,
-  probing,
+  onCheck,
+  checking,
+  disabledReason,
 }: {
-  serviceKey: string;
-  health: ServiceDashboard['health'];
-  onProbe?: () => void;
-  probing?: boolean;
+  health: ServiceHealth;
+  onCheck: () => void;
+  checking: boolean;
+  disabledReason?: string | null;
 }) {
+  const canCheck = health.probe_enabled !== false && !disabledReason;
+  const thresholds = health.thresholds;
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-bold text-white">
-          <ShieldCheck className="h-4 w-4 text-emerald-400" /> Sức khỏe dịch vụ
-        </h3>
-        {onProbe && (
-          <button
-            type="button"
-            onClick={onProbe}
-            disabled={probing}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:text-white disabled:opacity-60"
-          >
-            <RefreshCw className={`h-3 w-3 ${probing ? 'animate-spin' : ''}`} /> Kiểm tra lại
-          </button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-        <HealthBadge status={health?.status} />
-        <span className="font-mono text-[11px] text-slate-500">{serviceKey}</span>
-        {health?.response_ms !== null && health?.response_ms !== undefined && (
-          <span>{health.response_ms} ms</span>
-        )}
-        {health?.status_code !== null && health?.status_code !== undefined && (
-          <span>HTTP {health.status_code}</span>
-        )}
-        {health?.checked_at && <span>Lúc {text(health.checked_at)}</span>}
-      </div>
-      {health?.target && <p className="mt-1 break-all text-[11px] text-slate-500">Đích: {health.target}</p>}
-      {(health?.last_error || health?.note) && (
-        <p className="mt-1 break-words text-[11px] text-amber-300/90">{health.last_error || health.note}</p>
-      )}
-      <p className="mt-1 text-[11px] text-slate-500">
-        Chỉ kiểm tra khi bấm “Kiểm tra lại”; không tự gọi dịch vụ ngoài.
-      </p>
-    </div>
-  );
-}
-
-function ServiceCard({
-  card,
-  onOpenDashboard,
-  onEditConfig,
-  onProbe,
-}: {
-  card: ServiceOverview['services'][number];
-  onOpenDashboard: () => void;
-  onEditConfig: () => void;
-  onProbe: () => void;
-}) {
-  const channels = card.by_channel.slice(0, 5);
-  const plan = card.content_plan_summary || {};
-  return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3 space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <h3 className="text-base font-bold text-white">{card.name}</h3>
-            <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-400">
-              {card.kind === 'flagship' ? 'Mũi nhọn' : 'Vệ tinh'}
-            </span>
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                card.status === 'active'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                  : 'border-slate-700 bg-slate-900/70 text-slate-400'
-              }`}
-            >
-              {card.status === 'active' ? 'Đang chạy' : card.status === 'planned' ? 'Kế hoạch' : 'Tạm tắt'}
-            </span>
-          </div>
-          <p className="mt-0.5 break-all text-[11px] text-slate-500">
-            {card.domain || 'Chưa cấu hình tên miền'} · {card.key}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onEditConfig()}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:text-white"
-          >
-            <SettingsIcon className="h-3 w-3" /> Cấu hình
-          </button>
-          <AdminNavButton service={{ ...card.service, admin_url: card.admin_url, admin_enabled: card.admin_enabled }} size="xs" />
-        </div>
-      </div>
-
-      <DataNoteBanner status={card.data_status} note={card.data_note} />
-
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <KpiCard label="Lượt xem" value={num(card.totals.views)} hint={`${num(card.totals.real_events)} sự kiện thật`} />
-        <KpiCard label="Click CTA" value={num(card.totals.cta_clicks)} />
-        <KpiCard label="Dùng tiện ích" value={num(card.totals.utility_uses)} />
-        <KpiCard label="Affiliate click" value={num(card.totals.affiliate_clicks)} hint={`${card.affiliate.links} link`} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-2.5">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Kênh traffic</p>
-          {channels.length === 0 ? (
-            <p className="text-xs text-slate-500">Chưa có dữ liệu kênh.</p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {channels.map((row, index) => (
-                <span key={index} className="rounded-lg border border-slate-800 px-2 py-1 text-[11px] text-slate-300">
-                  <b className="text-white">{text(row.channel)}</b> · {num(row.views)} xem · {num(row.actions)} tương tác
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-2.5">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Affiliate & kế hoạch
-          </p>
-          <p className="text-xs text-slate-300">
-            {card.affiliate.products} sản phẩm · {card.affiliate.links} link ·{' '}
-            {num(card.affiliate.total_clicks)} lượt bấm
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">
-            Doanh thu có bằng chứng:{' '}
-            {card.affiliate.recorded_revenue_total !== null && card.affiliate.recorded_revenue_total !== undefined
-              ? `${num(card.affiliate.recorded_revenue_total).toLocaleString('vi-VN')} ₫`
-              : 'chưa ghi nhận'}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            Kế hoạch 14 ngày: {num(plan.published)}/{num(plan.total)} đã đăng · {num(plan.with_decision)} quyết định
-          </p>
-        </div>
-      </div>
-
+    <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => onOpenDashboard()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-700"
-        >
-          <BarChart3 className="h-3.5 w-3.5" /> Mở dashboard {serviceLabel(card.key)}
-        </button>
-        <div className="flex items-center gap-2 text-[11px] text-slate-400">
-          <HealthBadge status={card.health?.status} />
-          <button type="button" onClick={() => onProbe()} className="underline hover:text-white">
-            Kiểm tra sức khỏe
+        <h3 className="text-sm font-bold text-white">Sức khỏe dịch vụ</h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <HealthBadge status={health.status} />
+          <button
+            type="button"
+            disabled={!canCheck || checking}
+            title={!canCheck ? health.probe_disabled_reason || disabledReason || 'Chưa thể kiểm tra' : undefined}
+            onClick={onCheck}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
+            {checking ? 'Đang kiểm tra…' : 'Kiểm tra ngay'}
           </button>
         </div>
+      </div>
+      <div className="grid grid-cols-1 gap-1.5 text-[11px] text-slate-400 sm:grid-cols-2">
+        <p className="break-words">
+          <span className="text-slate-500">Địa chỉ kiểm tra:</span>{' '}
+          <span className="break-all text-slate-300">{health.target || 'Chưa cấu hình'}</span>
+        </p>
+        <p>
+          <span className="text-slate-500">Lần kiểm tra gần nhất:</span>{' '}
+          <span className="text-slate-300">{formatTime(health.checked_at)}</span>
+        </p>
+        <p>
+          <span className="text-slate-500">Mã HTTP:</span> {health.status_code ?? '—'} ·{' '}
+          <span className="text-slate-500">Thời gian phản hồi:</span>{' '}
+          {health.response_ms !== null && health.response_ms !== undefined ? `${health.response_ms} ms` : '—'}
+          {health.quality === 'slow' ? ' (chậm)' : ''}
+        </p>
+        <p>
+          <span className="text-slate-500">Ngưỡng cảnh báo:</span>{' '}
+          {thresholds
+            ? `chậm > ${thresholds.slow_ms} ms · quá giờ > ${thresholds.timeout_ms} ms`
+            : '—'}
+        </p>
+      </div>
+      {health.last_error && health.status !== 'not_connected' && health.status !== 'not_checked' && (
+        <p className="break-words rounded-lg border border-rose-500/30 bg-rose-500/5 px-2 py-1 text-[11px] text-rose-200">
+          Lỗi gần nhất: {health.last_error}
+        </p>
+      )}
+      {!canCheck && (health.probe_disabled_reason || disabledReason) && (
+        <p className="break-words rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-1 text-[11px] text-slate-400">
+          {health.probe_disabled_reason || disabledReason}
+        </p>
+      )}
+      {health.uptime_note && <p className="text-[11px] text-slate-500">{health.uptime_note}</p>}
+      {health.note && <p className="text-[11px] text-slate-500">{health.note}</p>}
+    </div>
+  );
+}
+
+function ChecklistRow({ done, label, detail }: { done: boolean | null; label: string; detail: string }) {
+  const Icon = done === true ? CheckCircle2 : Circle;
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/40 p-2.5">
+      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${done === true ? 'text-emerald-400' : 'text-slate-600'}`} />
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-white">{label}</p>
+        <p className="break-words text-[11px] text-slate-400">{detail}</p>
       </div>
     </div>
   );
 }
 
-export default function ServiceCmsPage({ serviceKey, onNotify, onSelectTab }: Props) {
-  const [days, setDays] = useState(14);
-  const [loading, setLoading] = useState(true);
-  const [probing, setProbing] = useState(false);
+export default function ServiceCmsPage({ onNotify, onSelectTab, serviceKey }: Props) {
+  const [days, setDays] = useState(30);
   const [overview, setOverview] = useState<ServiceOverview | null>(null);
   const [dashboard, setDashboard] = useState<ServiceDashboard | null>(null);
-  const [configKey, setConfigKey] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [editingConfig, setEditingConfig] = useState(false);
 
-  const load = useCallback(
-    async (probe = false, silent = false) => {
+  const loadOverview = useCallback(
+    async (silent = false) => {
       if (!silent) setLoading(true);
       try {
-        if (serviceKey) {
-          const data = await getServiceDashboard(serviceKey, { days, probe });
-          setDashboard(data);
-        } else {
-          const data = await getServiceOverview({ days, probe });
-          setOverview(data);
-        }
+        const data = await getServiceOverview({ days });
+        setOverview(data);
+      } catch (error: any) {
+        onNotify(error.message || 'Không tải được tổng quan dịch vụ.', 'error');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [days, onNotify],
+  );
+
+  const loadDashboard = useCallback(
+    async (silent = false) => {
+      if (!serviceKey) return;
+      if (!silent) setLoading(true);
+      try {
+        const data = await getServiceDashboard(serviceKey, { days });
+        setDashboard(data);
       } catch (error: any) {
         onNotify(error.message || 'Không tải được dashboard dịch vụ.', 'error');
       } finally {
         setLoading(false);
-        setProbing(false);
       }
     },
     [days, onNotify, serviceKey],
   );
 
   useEffect(() => {
-    void load(false);
-  }, [load]);
-
-  const services: ServiceConfig[] = useMemo(() => {
-    if (overview) {
-      return overview.services.map(card => ({
-        ...card.service,
-        admin_url: card.admin_url,
-        admin_enabled: card.admin_enabled,
-      }));
+    setEditingConfig(false);
+    setDashboard(null);
+    if (serviceKey) {
+      void loadDashboard();
+    } else {
+      void loadOverview();
     }
-    return dashboard ? [dashboard.service] : [];
-  }, [dashboard, overview]);
+  }, [serviceKey, loadDashboard, loadOverview]);
 
-  const handleProbeService = async (key: string) => {
-    setProbing(true);
+  const sortedCards = useMemo(() => {
+    if (!overview) return [];
+    const order = new Map<string, number>(SERVICE_ORDER.map((key, index) => [key, index]));
+    return [...overview.services].sort(
+      (a, b) => (order.get(a.key) ?? 99) - (order.get(b.key) ?? 99),
+    );
+  }, [overview]);
+
+  const refresh = async () => {
+    setBusy(true);
     try {
-      if (serviceKey) {
-        const health = await getServiceHealthOne(key, true);
-        setDashboard(prev => (prev ? { ...prev, health } : prev));
-      } else {
-        await load(true, true);
-      }
-    } catch (error: any) {
-      onNotify(error.message || 'Không kiểm tra được sức khỏe dịch vụ.', 'error');
-      setProbing(false);
+      if (serviceKey) await loadDashboard(true);
+      else await loadOverview(true);
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleSavedConfig = (updated: ServiceConfig) => {
-    setConfigKey(null);
-    setOverview(prev =>
-      prev
-        ? {
+  const checkHealth = async (key: string) => {
+    setChecking(true);
+    try {
+      const result = await getServiceHealthOne(key, true);
+      if (serviceKey) {
+        setDashboard(prev => (prev ? { ...prev, health: result } : prev));
+      } else {
+        setOverview(prev => {
+          if (!prev) return prev;
+          return {
             ...prev,
             services: prev.services.map(card =>
-              card.key === updated.key
-                ? {
-                    ...card,
-                    name: updated.name,
-                    domain: updated.domain,
-                    status: updated.status,
-                    kind: updated.kind,
-                    admin_url: updated.admin_url,
-                    admin_enabled: updated.admin_enabled,
-                    service: { ...card.service, ...updated },
-                  }
-                : card,
+              card.key === key ? { ...card, health: result } : card,
             ),
-          }
-        : prev,
-    );
-    setDashboard(prev =>
-      prev && prev.service.key === updated.key ? { ...prev, service: { ...prev.service, ...updated } } : prev,
-    );
-    void load(false, true);
+            health: {
+              ...prev.health,
+              services: prev.health.services.map(item =>
+                item.service_key === key ? result : item,
+              ),
+            },
+          };
+        });
+      }
+      onNotify('Đã kiểm tra sức khỏe dịch vụ.', 'success');
+    } catch (error: any) {
+      onNotify(error.message || 'Không kiểm tra được sức khỏe dịch vụ.', 'error');
+    } finally {
+      setChecking(false);
+    }
   };
 
-  const periodControl = (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {PERIOD_OPTIONS.map(option => (
-        <button
-          key={option}
-          type="button"
-          onClick={() => setDays(option)}
-          className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
-            days === option
-              ? 'border-rose-500/50 bg-rose-500/10 text-rose-300'
-              : 'border-slate-800 text-slate-400 hover:text-white'
-          }`}
-        >
-          {option} ngày
-        </button>
-      ))}
-      <button
-        type="button"
-        onClick={() => void load(false, true)}
-        className="inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 hover:text-white"
-      >
-        <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} /> Tải lại
-      </button>
-    </div>
-  );
+  const handleConfigSaved = (updated: ServiceConfig) => {
+    setEditingConfig(false);
+    if (dashboard) setDashboard({ ...dashboard, service: updated });
+    onNotify(`Đã cập nhật cấu hình ${updated.name}.`, 'success');
+    void refresh();
+  };
 
-  if (serviceKey) {
-    const activeConfig = services.find(item => item.key === dashboard?.service.key);
+  if (loading && !overview && !dashboard) {
+    return <div className="p-4 text-sm text-slate-400">Đang tải dữ liệu dịch vụ…</div>;
+  }
+
+  if (!serviceKey) {
+    if (!overview) {
+      return (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 text-center text-sm text-slate-400">
+          Không tải được tổng quan dịch vụ.
+        </div>
+      );
+    }
+    const totals = overview.totals;
     return (
-      <div className="space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
           <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+              <BarChart3 className="h-5 w-5 shrink-0 text-rose-400" /> Tổng quan dịch vụ
+            </h2>
+            <p className="mt-0.5 break-words text-[11px] text-slate-400">
+              {formatTime(String(overview.period.from || ''))} → {formatTime(String(overview.period.to || ''))} (giờ Việt Nam) · Cập nhật{' '}
+              {formatTime(overview.generated_at)}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select
+              value={days}
+              onChange={e => setDays(Number(e.target.value))}
+              className="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1.5 text-xs text-white"
+            >
+              <option value={7}>7 ngày</option>
+              <option value={14}>14 ngày</option>
+              <option value={30}>30 ngày</option>
+              <option value={90}>90 ngày</option>
+            </select>
             <button
               type="button"
-              onClick={() => onSelectTab?.('dashboard')}
-              className="text-[11px] font-semibold text-slate-400 hover:text-white"
+              onClick={() => void refresh()}
+              disabled={busy}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white disabled:opacity-50"
             >
-              ← Tổng quan dịch vụ
+              <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Tải lại
             </button>
-            <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold text-white">
-              {dashboard?.service.name || serviceLabel(serviceKey)}
-              {dashboard && <StatusBadge status={dashboard.data_status} />}
-              {dashboard?.service.domain ? (
-                <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-500">
-                  <Globe className="h-3 w-3" /> {dashboard.service.domain}
-                </span>
-              ) : null}
-            </h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {periodControl}
-            {dashboard && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setConfigKey(configKey === dashboard.service.key ? null : dashboard.service.key)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white"
-                >
-                  <SettingsIcon className="h-3.5 w-3.5" /> Cấu hình
-                </button>
-                <AdminNavButton service={dashboard.service} />
-              </>
-            )}
           </div>
         </div>
 
-        {configKey && activeConfig && (
-          <ServiceConfigForm
-            service={activeConfig}
-            onNotify={onNotify}
-            onSaved={handleSavedConfig}
-            onClose={() => setConfigKey(null)}
-          />
-        )}
+        <DataNoteBanner status={overview.data_status} note={overview.data_note} />
 
-        {loading && !dashboard ? (
-          <p className="py-12 text-center text-sm text-slate-400">Đang tải dashboard dịch vụ…</p>
-        ) : dashboard ? (
-          <>
-            <DataNoteBanner status={dashboard.data_status} note={dashboard.data_note} />
-            <div className="rounded-xl border border-slate-800 bg-slate-900/30 px-3 py-2 text-[11px] text-slate-400">
-              Kỳ báo cáo: {text(dashboard.period.from)} → {text(dashboard.period.to)} · Dữ liệu mẫu tách riêng:{' '}
-              <b className="text-slate-300">{num(dashboard.totals.sample_events)} sự kiện mẫu</b> · Không thu thập
-              thông tin cá nhân vượt mức.
-            </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <KpiCard label="Sự kiện thật" value={num(totals.real_events)} accent="text-rose-300" />
+          <KpiCard label="Lượt xem thật" value={num(totals.views)} />
+          <KpiCard label="Tương tác thật" value={num(totals.actions)} />
+          <KpiCard label="Click CTA" value={num(totals.cta_clicks)} />
+          <KpiCard label="Dùng tiện ích" value={num(totals.utility_uses)} />
+          <KpiCard label="Click affiliate" value={num(totals.affiliate_clicks)} />
+        </div>
+        <p className="rounded-xl border border-slate-800 bg-slate-900/30 px-3 py-2 text-[11px] text-slate-400">
+          Không tính vào KPI: {num(totals.smoke_events)} sự kiện kiểm thử/smoke và {num(totals.sample_events)} sự kiện mẫu.
+          Chi tiết theo kênh, nguồn, nội dung nằm ở Báo cáo dịch vụ.
+        </p>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-              <KpiCard label="Lượt xem" value={num(dashboard.totals.views)} accent="text-rose-300" />
-              <KpiCard label="Tương tác" value={num(dashboard.totals.actions)} />
-              <KpiCard label="Click CTA" value={num(dashboard.totals.cta_clicks)} />
-              <KpiCard label="Dùng tiện ích" value={num(dashboard.totals.utility_uses)} />
-              <KpiCard label="Affiliate click" value={num(dashboard.totals.affiliate_clicks)} />
-              <KpiCard label="Lead" value={num(dashboard.totals.leads)} />
-              <KpiCard label="Liên hệ" value={num(dashboard.totals.contacts)} />
-              <KpiCard
-                label="Sự kiện thật"
-                value={num(dashboard.totals.real_events)}
-                hint={`${num(dashboard.totals.sample_events)} mẫu`}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <BarList
-                title="Traffic theo kênh"
-                rows={dashboard.by_channel}
-                labelKey="channel"
-                items={[
-                  { key: 'views', label: 'xem' },
-                  { key: 'actions', label: 'tương tác' },
-                ]}
-              />
-              <BarList
-                title="Nội dung hiệu quả (theo content)"
-                rows={dashboard.top_content.slice(0, 8)}
-                labelKey="content_id"
-                items={[
-                  { key: 'views', label: 'xem' },
-                  { key: 'cta_clicks', label: 'CTA' },
-                ]}
-              />
-              <BarList
-                title="Tiện ích được dùng"
-                rows={dashboard.top_utilities.slice(0, 8)}
-                labelKey="tool_key"
-                items={[
-                  { key: 'utility_uses', label: 'dùng' },
-                  { key: 'views', label: 'xem' },
-                ]}
-              />
-              <BarList
-                title="CTA được bấm"
-                rows={dashboard.top_cta.slice(0, 8)}
-                labelKey="cta"
-                items={[{ key: 'cta_clicks', label: 'bấm' }]}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <SimpleTable
-                title="Trang đích / trang xem nhiều"
-                rows={dashboard.top_pages.slice(0, 10)}
-                columns={[
-                  { key: 'page_path', label: 'Trang' },
-                  { key: 'views', label: 'Lượt xem' },
-                  { key: 'actions', label: 'Tương tác' },
-                ]}
-              />
-              <SimpleTable
-                title="Thiết bị"
-                rows={dashboard.by_device}
-                columns={[
-                  { key: 'device', label: 'Thiết bị' },
-                  { key: 'views', label: 'Lượt xem' },
-                  { key: 'actions', label: 'Tương tác' },
-                  {
-                    key: 'data_status',
-                    label: 'Loại dữ liệu',
-                    render: row => <StatusBadge status={text(row.data_status)} />,
-                  },
-                ]}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-white">Affiliate của dịch vụ</h3>
-                  <span className="text-[11px] text-slate-400">
-                    {dashboard.affiliate.links.length} link · {num(dashboard.affiliate.total_clicks)} lượt bấm ·
-                    doanh thu có bằng chứng:{' '}
-                    {dashboard.affiliate.recorded_revenue_total !== null &&
-                    dashboard.affiliate.recorded_revenue_total !== undefined
-                      ? `${num(dashboard.affiliate.recorded_revenue_total).toLocaleString('vi-VN')} ₫`
-                      : 'chưa ghi nhận'}
-                  </span>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {sortedCards.map(card => (
+            <div key={card.key} className="flex min-w-0 flex-col gap-2 rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-bold text-white">{serviceLabel(card.key)}</h3>
+                  <p className="break-all text-[11px] text-slate-400">
+                    {card.domain || 'Chưa cấu hình tên miền'}
+                  </p>
                 </div>
-                {dashboard.affiliate.links.length === 0 ? (
-                  <p className="text-xs text-slate-500">Chưa có link affiliate cho dịch vụ này.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full text-left text-xs">
-                      <thead className="text-[11px] uppercase text-slate-500">
-                        <tr>
-                          <th className="px-2 py-1.5">Link / vị trí</th>
-                          <th className="px-2 py-1.5">Sản phẩm</th>
-                          <th className="px-2 py-1.5">Lượt bấm</th>
-                          <th className="px-2 py-1.5">Doanh thu</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                        {dashboard.affiliate.links.map(link => (
-                          <tr key={link.link_id}>
-                            <td className="px-2 py-1.5">
-                              <div className="font-semibold text-white">{link.slug}</div>
-                              <div className="text-[11px] text-slate-500">
-                                {link.position || 'chưa đặt vị trí'}
-                                {link.commission_note ? ` · ${link.commission_note}` : ''}
-                              </div>
-                            </td>
-                            <td className="px-2 py-1.5">
-                              {link.product_name || '—'}
-                              {link.provider ? ` · ${link.provider}` : ''}
-                            </td>
-                            <td className="px-2 py-1.5">
-                              {num(link.clicks)} <span className="text-slate-500">({num(link.real_clicks)} thật)</span>
-                            </td>
-                            <td className="px-2 py-1.5">
-                              {link.revenue_recorded !== null && link.revenue_recorded !== undefined ? (
-                                <span className="text-emerald-300">
-                                  {num(link.revenue_recorded).toLocaleString('vi-VN')} ₫ (có bằng chứng)
-                                </span>
-                              ) : (
-                                <span className="text-slate-500">chưa ghi nhận</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                <StatusBadge status={card.data_status} />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                <span className="rounded-md border border-slate-700 px-1.5 py-0.5">
+                  {card.status === 'active' ? 'Đang hoạt động' : card.status === 'planned' ? 'Đang lên kế hoạch' : 'Tạm tắt'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Activity className="h-3 w-3" />
+                  <HealthBadge status={card.health?.status} />
+                </span>
+              </div>
+              {card.data_status === 'real' ? (
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-1.5">
+                    <p className="text-[10px] text-slate-500">Lượt xem thật</p>
+                    <p className="text-sm font-bold text-white">{num(card.totals.views)}</p>
                   </div>
-                )}
-                <p className="mt-2 text-[11px] text-slate-500">
-                  {dashboard.affiliate.revenue_note || 'Chỉ hiển thị doanh thu khi có bằng chứng thực tế.'}
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-1.5">
+                    <p className="text-[10px] text-slate-500">Tương tác thật</p>
+                    <p className="text-sm font-bold text-white">{num(card.totals.actions)}</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-1.5">
+                    <p className="text-[10px] text-slate-500">Click affiliate</p>
+                    <p className="text-sm font-bold text-white">{num(card.totals.affiliate_clicks)}</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-1.5 text-[11px] text-slate-400">
+                  Chưa nối dữ liệu đo lường cho dịch vụ này.
                 </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab?.('affiliate')}
-                    className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white"
-                  >
-                    Quản lý affiliate
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab?.('service-reports')}
-                    className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white"
-                  >
-                    Báo cáo theo chiều sâu
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab?.('content-plan')}
-                    className="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white"
-                  >
-                    Kế hoạch 14 ngày
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <HealthPanel
-                  serviceKey={dashboard.service.key}
-                  health={dashboard.health}
-                  onProbe={() => void handleProbeService(dashboard.service.key)}
-                  probing={probing}
-                />
-                <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
-                  <h3 className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-white">
-                    <CalendarCheck className="h-4 w-4 text-rose-400" /> Kế hoạch nội dung 14 ngày
-                  </h3>
-                  {(() => {
-                    const plan = dashboard.content_plan_summary || {};
-                    return (
-                      <div className="space-y-1 text-xs text-slate-300">
-                        <p>
-                          Bắt đầu {text(plan.start_date) || '—'} · Đánh giá {text(plan.review_date) || '—'}
-                        </p>
-                        <p>
-                          Tổng {num(plan.total)} mục · Đã đăng {num(plan.published)} · Đã có quyết định{' '}
-                          {num(plan.with_decision)}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          Quyết định giữ/sửa/dừng dựa trên traffic, click, affiliate, lead/đơn thật sau 14 ngày.
-                        </p>
-                      </div>
-                    );
-                  })()}
-                </div>
+              )}
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onSelectTab(`service-${card.key}`)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
+                >
+                  {card.data_status === 'real' ? 'Xem dashboard' : 'Chi tiết & kết nối'}
+                </button>
+                <AdminNavButton service={card} />
               </div>
             </div>
-          </>
-        ) : (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-8 text-center text-sm text-slate-400">
-            Không tải được dashboard dịch vụ {serviceLabel(serviceKey)}.
+          ))}
+        </div>
+
+        {overview.health?.cms && (
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-white">Sức khỏe hệ thống CMS</h3>
+              <HealthBadge status={overview.health.cms.status} />
+            </div>
+            <div className="mt-1.5 grid grid-cols-1 gap-1.5 text-[11px] text-slate-400 sm:grid-cols-2 lg:grid-cols-5">
+              <p>Cơ sở dữ liệu: <span className="text-slate-200">{overview.health.cms.db === 'ok' ? 'Hoạt động' : 'Lỗi'}</span></p>
+              <p>Kiểm tra lúc: <span className="text-slate-200">{formatTime(overview.health.cms.timestamp)}</span></p>
+              <p>
+                Bộ nhớ:{' '}
+                <span className="text-slate-200">
+                  {overview.health.cms.memory && Number.isFinite(Number(overview.health.cms.memory.used_percent))
+                    ? `${Number(overview.health.cms.memory.used_percent)}% (${num(overview.health.cms.memory.used_mb)}/${num(overview.health.cms.memory.total_mb)} MB)`
+                    : 'Chưa có số liệu'}
+                </span>
+              </p>
+              <p>
+                Ổ đĩa trống:{' '}
+                <span className="text-slate-200">
+                  {overview.health.cms.disk && Number.isFinite(Number(overview.health.cms.disk.free_percent))
+                    ? `${Number(overview.health.cms.disk.free_percent)}% (${num(overview.health.cms.disk.free_gb)}/${num(overview.health.cms.disk.total_gb)} GB)`
+                    : 'Chưa có số liệu'}
+                </span>
+              </p>
+              <p>
+                Thời gian chạy tiến trình:{' '}
+                <span className="text-slate-200">
+                  {overview.health.cms.uptime_seconds !== undefined
+                    ? `${Math.round(overview.health.cms.uptime_seconds)} giây`
+                    : '—'}
+                </span>
+              </p>
+            </div>
+            {overview.health.cms.uptime_note && (
+              <p className="mt-1 text-[11px] text-slate-500">{overview.health.cms.uptime_note}</p>
+            )}
           </div>
         )}
       </div>
     );
   }
 
-  const cmsHealth = overview?.health?.cms || {};
+  if (!dashboard) {
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-6 text-center text-sm text-slate-400">
+        Không tải được dữ liệu dịch vụ {serviceLabel(serviceKey)}.
+      </div>
+    );
+  }
+
+  const service = dashboard.service;
+  const isConnected = dashboard.data_status === 'real';
+  const totals = dashboard.totals;
+  const health = dashboard.health;
+  const adminReady = Boolean(service.admin_url && service.admin_enabled);
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-            <Activity className="h-5 w-5 text-rose-400" /> Tổng quan CMS dịch vụ
-          </h2>
-          <p className="text-xs text-slate-400">
-            BĐS là mũi nhọn; V-Arena, Nông Sản Xanh, IQ Kids là dịch vụ vệ tinh. CMS chung không chứa mục lead/tin đăng.
+    <div className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-bold text-white">Dịch vụ {serviceLabel(service.key)}</h2>
+          <p className="mt-0.5 break-all text-[11px] text-slate-400">
+            {service.domain || 'Chưa cấu hình tên miền'}
+            {service.public_url ? ` · ${service.public_url}` : ''}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {periodControl}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={days}
+            onChange={e => setDays(Number(e.target.value))}
+            className="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-1.5 text-xs text-white"
+          >
+            <option value={7}>7 ngày</option>
+            <option value={14}>14 ngày</option>
+            <option value={30}>30 ngày</option>
+            <option value={90}>90 ngày</option>
+          </select>
           <button
             type="button"
-            onClick={() => void load(true, true)}
-            disabled={probing}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white disabled:opacity-60"
+            onClick={() => setEditingConfig(v => !v)}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
           >
-            <ShieldCheck className="h-3.5 w-3.5" /> Kiểm tra sức khỏe tất cả
+            <SettingsIcon className="h-3.5 w-3.5" /> Cấu hình
+          </button>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={busy}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Tải lại
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('dashboard')}
+            className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
+          >
+            ← Tổng quan
           </button>
         </div>
       </div>
 
-      {loading && !overview ? (
-        <p className="py-12 text-center text-sm text-slate-400">Đang tải tổng quan dịch vụ…</p>
-      ) : overview ? (
-        <>
-          <DataNoteBanner status={overview.data_status} note={overview.data_note} />
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-            <KpiCard label="Tổng lượt xem" value={num(overview.totals.views)} accent="text-rose-300" />
-            <KpiCard label="Tương tác" value={num(overview.totals.actions)} />
-            <KpiCard label="Click CTA" value={num(overview.totals.cta_clicks)} />
-            <KpiCard label="Dùng tiện ích" value={num(overview.totals.utility_uses)} />
-            <KpiCard label="Affiliate click" value={num(overview.totals.affiliate_clicks)} />
-            <KpiCard label="Lead" value={num(overview.totals.leads)} />
-            <KpiCard
-              label="Sự kiện thật"
-              value={num(overview.totals.real_events)}
-              hint={`${num(overview.totals.sample_events)} mẫu`}
-            />
-          </div>
+      {editingConfig && (
+        <ServiceConfigForm
+          service={service}
+          onNotify={onNotify}
+          onSaved={handleConfigSaved}
+          onClose={() => setEditingConfig(false)}
+        />
+      )}
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 px-3 py-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              <span className="font-semibold text-white">CMS:</span>
-              <HealthBadge status={text(cmsHealth.status)} />
-              <span>DB: {text(cmsHealth.db) || '—'}</span>
-              {cmsHealth.disk && typeof cmsHealth.disk === 'object' && (
-                <span>
-                  Ổ đĩa trống {num((cmsHealth.disk as Record<string, unknown>).free_gb)} GB (
-                  {num((cmsHealth.disk as Record<string, unknown>).free_percent)}%)
-                </span>
-              )}
-              {cmsHealth.cpu_count !== undefined && <span>CPU {num(cmsHealth.cpu_count)} nhân</span>}
-              {Array.isArray(cmsHealth.load_avg) && cmsHealth.load_avg.length > 0 && (
-                <span>Load {cmsHealth.load_avg.map(v => num(v)).join(' / ')}</span>
-              )}
-              {cmsHealth.memory && typeof cmsHealth.memory === 'object' && (
-                <span>
-                  RAM dùng{' '}
-                  {num((cmsHealth.memory as Record<string, unknown>).rss_mb ?? (cmsHealth.memory as Record<string, unknown>).used_mb)}{' '}
-                  MB
-                </span>
-              )}
+      {!isConnected ? (
+        <>
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-white">Chưa nối dữ liệu</h3>
+                <p className="mt-0.5 break-words text-xs text-slate-400">{dashboard.data_note}</p>
+              </div>
+              <StatusBadge status={dashboard.data_status} />
+            </div>
+            {num(totals.excluded_events) > 0 && (
+              <p className="rounded-lg border border-slate-800 bg-slate-950/50 px-2.5 py-1.5 text-[11px] text-slate-400">
+                Đã tách riêng khỏi KPI: {num(totals.smoke_events)} sự kiện kiểm thử/smoke và{' '}
+                {num(totals.sample_events)} sự kiện mẫu.
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              <ChecklistRow
+                done={adminReady}
+                label="Quản trị riêng"
+                detail={
+                  adminReady
+                    ? `Đã cấu hình: ${service.admin_url}`
+                    : service.admin_url
+                      ? 'Đã có URL nhưng nút đang tắt trong cấu hình.'
+                      : 'Chưa cấu hình URL quản trị riêng của dịch vụ.'
+                }
+              />
+              <ChecklistRow
+                done={false}
+                label="Đo lường truy cập"
+                detail="Chưa có sự kiện thật từ tên miền/kênh thật của dịch vụ trong kỳ."
+              />
+              <ChecklistRow
+                done={null}
+                label="Affiliate / kho deal"
+                detail={
+                  dashboard.affiliate.links.length > 0
+                    ? `${dashboard.affiliate.links.length} link trong kho; chưa có click thật được ghi nhận.`
+                    : 'Chưa có link affiliate thật gắn vị trí hiển thị.'
+                }
+              />
+              <ChecklistRow
+                done={health.status === 'online'}
+                label="Sức khỏe dịch vụ"
+                detail={
+                  health.target
+                    ? `${healthMeta(health.status).label} · kiểm tra lần cuối ${formatTime(health.checked_at)}`
+                    : health.probe_disabled_reason || 'Chưa cấu hình địa chỉ để kiểm tra.'
+                }
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingConfig(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-bold text-white hover:bg-rose-600"
+              >
+                <SettingsIcon className="h-3.5 w-3.5" /> Cấu hình dịch vụ
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectTab('deal-vault')}
+                className="rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
+              >
+                Mở kho deal
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectTab('content-plan')}
+                className="rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
+              >
+                Kế hoạch 14 ngày
+              </button>
+              <AdminNavButton service={service} />
             </div>
           </div>
-
-          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-            {overview.services.map(card => (
-              <div key={card.key} className="space-y-2">
-                <ServiceCard
-                  card={card}
-                  onOpenDashboard={() => onSelectTab?.(`service-${card.key}`)}
-                  onEditConfig={() => setConfigKey(configKey === card.key ? null : card.key)}
-                  onProbe={() => void handleProbeService(card.key)}
-                />
-                {configKey === card.key && (() => {
-                  const service = services.find(item => item.key === card.key);
-                  return service ? (
-                    <ServiceConfigForm
-                      service={service}
-                      onNotify={onNotify}
-                      onSaved={handleSavedConfig}
-                      onClose={() => setConfigKey(null)}
-                    />
-                  ) : null;
-                })()}
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <BarList
-              title="Traffic theo kênh (tất cả dịch vụ)"
-              rows={overview.by_channel.slice(0, 8)}
-              labelKey="channel"
-              items={[
-                { key: 'views', label: 'xem' },
-                { key: 'actions', label: 'tương tác' },
-              ]}
-            />
-            <SimpleTable
-              title="Theo dịch vụ"
-              rows={overview.by_service}
-              columns={[
-                { key: 'service_key', label: 'Dịch vụ', render: row => serviceLabel(text(row.service_key)) },
-                { key: 'views', label: 'Lượt xem' },
-                { key: 'actions', label: 'Tương tác' },
-                { key: 'cta_clicks', label: 'CTA' },
-                {
-                  key: 'data_status',
-                  label: 'Loại dữ liệu',
-                  render: row => <StatusBadge status={text(row.data_status)} />,
-                },
-              ]}
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => onSelectTab?.('service-reports')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white"
-            >
-              <TrendingUp className="h-3.5 w-3.5" /> Báo cáo dịch vụ
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectTab?.('content-plan')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white"
-            >
-              <CalendarCheck className="h-3.5 w-3.5" /> Kế hoạch 14 ngày
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectTab?.('satellite-articles')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white"
-            >
-              <Globe className="h-3.5 w-3.5" /> Bài vệ tinh
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectTab?.('affiliate')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white"
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> Affiliate
-            </button>
-          </div>
+          <HealthPanel
+            health={health}
+            onCheck={() => void checkHealth(service.key)}
+            checking={checking}
+            disabledReason={!health.target ? health.probe_disabled_reason : undefined}
+          />
         </>
       ) : (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-8 text-center text-sm text-slate-400">
-          Không tải được tổng quan dịch vụ.
-        </div>
+        <>
+          <DataNoteBanner status={dashboard.data_status} note={dashboard.data_note} />
+          <div className="rounded-xl border border-slate-800 bg-slate-900/30 px-3 py-2 text-[11px] text-slate-400">
+            Kỳ: {formatTime(String(dashboard.period.from || ''))} → {formatTime(String(dashboard.period.to || ''))} (giờ Việt Nam) · Cập nhật{' '}
+            {formatTime(dashboard.generated_at)}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <KpiCard label="Sự kiện thật" value={num(totals.real_events)} accent="text-rose-300" />
+            <KpiCard label="Lượt xem thật" value={num(totals.views)} />
+            <KpiCard label="Tương tác thật" value={num(totals.actions)} />
+            <KpiCard label="Click CTA" value={num(totals.cta_clicks)} />
+            <KpiCard label="Dùng tiện ích" value={num(totals.utility_uses)} />
+            <KpiCard label="Click affiliate" value={num(totals.affiliate_clicks)} />
+          </div>
+          <p className="rounded-xl border border-slate-800 bg-slate-900/30 px-3 py-2 text-[11px] text-slate-400">
+            Không tính vào KPI: {num(totals.smoke_events)} sự kiện kiểm thử/smoke và {num(totals.sample_events)} sự kiện mẫu.
+            Chi tiết theo kênh, nguồn, nội dung, link affiliate xem tại Báo cáo dịch vụ.
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onSelectTab('service-reports')}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
+            >
+              <BarChart3 className="h-3.5 w-3.5" /> Báo cáo chi tiết
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectTab('deal-vault')}
+              className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
+            >
+              Kho deal & vị trí
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectTab('content-plan')}
+              className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
+            >
+              Kế hoạch 14 ngày
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectTab('satellite-articles')}
+              className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
+            >
+              Bài vệ tinh
+            </button>
+            <AdminNavButton service={service} />
+          </div>
+          <HealthPanel
+            health={health}
+            onCheck={() => void checkHealth(service.key)}
+            checking={checking}
+            disabledReason={!health.target ? health.probe_disabled_reason : undefined}
+          />
+          <p className="text-[11px] text-slate-500">
+            Kỳ báo cáo hiển thị theo giờ Việt Nam (Asia/Saigon). Ngày kiểm tra gần nhất:{' '}
+            {formatDate(health.checked_at)}.
+          </p>
+        </>
       )}
     </div>
   );
 }
-
-export { SERVICE_KEYS };

@@ -1,4 +1,4 @@
-"""Kế hoạch nội dung thử nghiệm 14 ngày cho CMS dịch vụ."""
+"""Kế hoạch nội dung 14 ngày cho CMS dịch vụ."""
 
 from __future__ import annotations
 
@@ -10,216 +10,195 @@ from sqlalchemy.orm import Session
 
 from ..models import utcnow
 from ..responses import raise_error
+from .common import saigon_now_iso
 from .json_store import get_json_setting, set_json_setting
 from .services_registry import SERVICE_KEYS
 
-PLAN_KEY = "service_content_plan_v1"
+PLAN_KEY = "service_content_plan_v2"
 ALLOWED_SERVICES = set(SERVICE_KEYS) | {"all"}
 ALLOWED_TYPES = {"article", "utility", "game", "product_page", "waitlist", "tool"}
 ALLOWED_STATUSES = {"planned", "draft", "published", "paused"}
 ALLOWED_APPROVAL_STATUSES = {"pending", "approved", "rejected"}
 APPROVAL_NOTE = "Nháp/chờ duyệt chính xác từng chữ; chỉ đánh dấu đã đăng sau khi được duyệt."
 ALLOWED_DECISIONS = {"pending", "keep", "fix", "stop"}
-METRIC_FIELDS = ("views", "clicks", "affiliate_clicks", "leads", "orders")
+METRIC_FIELDS = ("views", "clicks", "utility_uses", "affiliate_clicks")
+ALLOWED_METRICS_SOURCES = {"not_connected", "manual", "connected"}
 
 DECISION_RULE = (
-    "Sau 14 ngày: giữ nếu có click/lead/đơn thật; sửa nếu có traffic nhưng chưa chuyển đổi; "
-    "dừng nếu không có traffic thật hoặc nội dung không còn liên quan tự nhiên."
+    "Sau 14 ngày: giữ nếu có lượt xem/click/công cụ dùng thật; sửa nếu có traffic thật nhưng chưa có "
+    "click hoặc hành động hữu ích; dừng nếu không có traffic thật hoặc nội dung không còn liên quan tự nhiên. "
+    "Tiêu chí theo dõi: views, clicks, utility use, affiliate click và chất lượng kênh truy cập của từng dịch vụ. "
+    "Dịch vụ chưa nối dữ liệu hiển thị “Chưa nối dữ liệu”, không coi 0 là đã đo."
 )
 
+
+def _empty_metrics() -> dict:
+    return {field: 0 for field in METRIC_FIELDS}
+
+
+def _item(
+    item_id: str,
+    service_key: str,
+    day: int,
+    title: str,
+    content_type: str,
+    channel: str,
+    distribution_source: str,
+    target_bds_url: str = "",
+) -> dict:
+    return {
+        "id": item_id,
+        "service_key": service_key,
+        "day": day,
+        "title": title,
+        "content_type": content_type,
+        "channel": channel,
+        "distribution_source": distribution_source,
+        "target_bds_url": target_bds_url,
+        "status": "draft",
+        "approval_status": "pending",
+        "metrics": _empty_metrics(),
+        "metrics_source": "not_connected",
+        "decision": "pending",
+        "decision_note": "",
+    }
+
+
 DEFAULT_ITEMS = [
-    {
-        "id": "cp-01",
-        "service_key": "bds",
-        "day": 1,
-        "title": "Danh sách nhà/đất Nam Hòa Xuân theo ngân sách dưới 3 tỷ",
-        "content_type": "article",
-        "channel": "seo",
-        "distribution_source": "SEO + Facebook Page BĐS",
-        "target_bds_url": "/nam-hoa-xuan",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-02",
-        "service_key": "varena",
-        "day": 2,
-        "title": "Công cụ chia tiền sân cầu lông theo số người và ca chơi",
-        "content_type": "tool",
-        "channel": "facebook",
-        "distribution_source": "Facebook nhóm cầu lông Đà Nẵng",
-        "target_bds_url": "/tien-ich/tinh-chi-phi-sang-ten",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-03",
-        "service_key": "iqkids",
-        "day": 3,
-        "title": "Game miễn phí rèn tính nhẩm cho bé 6-10 tuổi",
-        "content_type": "game",
-        "channel": "facebook",
-        "distribution_source": "Facebook phụ huynh + Zalo nhóm lớp",
-        "target_bds_url": "/nam-hoa-xuan",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-04",
-        "service_key": "bds",
-        "day": 4,
-        "title": "Chi phí sang tên nhà đất Đà Nẵng: tính nhanh theo giá trị căn nhà",
-        "content_type": "utility",
-        "channel": "seo",
-        "distribution_source": "SEO + tiện ích trang BĐS",
-        "target_bds_url": "/tien-ich/tinh-chi-phi-sang-ten",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-05",
-        "service_key": "farm",
-        "day": 5,
-        "title": "Trang sản phẩm theo mùa + danh sách chờ giao nhận",
-        "content_type": "waitlist",
-        "channel": "facebook",
-        "distribution_source": "Facebook Page Nông Sản Xanh",
-        "target_bds_url": "/tien-ich/tinh-chi-phi-sang-ten",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-06",
-        "service_key": "bds",
-        "day": 6,
-        "title": "Vay mua nhà 2 tỷ trong 20 năm: tính lãi và tiền trả hằng tháng",
-        "content_type": "utility",
-        "channel": "seo",
-        "distribution_source": "SEO + công cụ tính lãi vay",
-        "target_bds_url": "/tien-ich/tinh-lai-vay",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-07",
-        "service_key": "varena",
-        "day": 7,
-        "title": "Chọn vợt cầu lông cho người mới: so sánh theo ngân sách",
-        "content_type": "article",
-        "channel": "seo",
-        "distribution_source": "SEO V-Arena + Facebook",
-        "target_bds_url": "/nam-hoa-xuan",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-08",
-        "service_key": "iqkids",
-        "day": 8,
-        "title": "Chọn khu dân cư gần trường cho phụ huynh có con tiểu học",
-        "content_type": "article",
-        "channel": "seo",
-        "distribution_source": "SEO IQ Kids + Zalo phụ huynh",
-        "target_bds_url": "/nam-hoa-xuan",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-09",
-        "service_key": "bds",
-        "day": 9,
-        "title": "Đất nền Nam Đà Nẵng theo ngân sách 2-5 tỷ: so sánh khu vực",
-        "content_type": "article",
-        "channel": "facebook",
-        "distribution_source": "Facebook Page BĐS + SEO",
-        "target_bds_url": "/nam-hoa-xuan/dat-nen",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-10",
-        "service_key": "farm",
-        "day": 10,
-        "title": "Chi phí sinh hoạt và đi chợ cho gia đình mới chuyển nhà",
-        "content_type": "article",
-        "channel": "seo",
-        "distribution_source": "SEO Nông Sản Xanh + Facebook",
-        "target_bds_url": "/tien-ich/tinh-chi-phi-sang-ten",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-11",
-        "service_key": "bds",
-        "day": 11,
-        "title": "Nhà phố 3-5 tỷ Nam Đà Nẵng: chọn khu theo ngân sách gia đình",
-        "content_type": "article",
-        "channel": "facebook",
-        "distribution_source": "Facebook Page BĐS + Zalo sale",
-        "target_bds_url": "/nam-hoa-xuan/nha-pho",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
-    {
-        "id": "cp-12",
-        "service_key": "varena",
-        "day": 12,
-        "title": "Sân cầu lông quanh Nam Hòa Xuân: cộng đồng nào phù hợp người mới?",
-        "content_type": "article",
-        "channel": "seo",
-        "distribution_source": "SEO V-Arena + nhóm cộng đồng",
-        "target_bds_url": "/nam-hoa-xuan",
-        "status": "draft",
-        "approval_status": "pending",
-        "metrics": {"views": 0, "clicks": 0, "affiliate_clicks": 0, "leads": 0, "orders": 0},
-        "metrics_source": "not_connected",
-        "decision": "pending",
-        "decision_note": "",
-    },
+    _item(
+        "cp-01",
+        "bds",
+        1,
+        "Danh sách nhà/đất Nam Hòa Xuân theo ngân sách dưới 3 tỷ",
+        "article",
+        "seo",
+        "SEO + Facebook Page BĐS",
+        "/nam-hoa-xuan",
+    ),
+    _item(
+        "cp-02",
+        "varena",
+        2,
+        "Công cụ chia tiền sân cầu lông theo số người và ca chơi",
+        "tool",
+        "facebook",
+        "Facebook nhóm cầu lông Đà Nẵng",
+    ),
+    _item(
+        "cp-03",
+        "iqkids",
+        3,
+        "Game miễn phí rèn tính nhẩm cho bé 6-10 tuổi",
+        "game",
+        "facebook",
+        "Facebook phụ huynh + Zalo nhóm lớp",
+    ),
+    _item(
+        "cp-04",
+        "bds",
+        4,
+        "Chi phí sang tên nhà đất Đà Nẵng: tính nhanh theo giá trị căn nhà",
+        "utility",
+        "seo",
+        "SEO + tiện ích trang BĐS",
+        "/tien-ich/tinh-chi-phi-sang-ten",
+    ),
+    _item(
+        "cp-05",
+        "farm",
+        5,
+        "Trang sản phẩm theo mùa + danh sách chờ giao nhận",
+        "waitlist",
+        "facebook",
+        "Facebook Page Nông Sản Xanh",
+    ),
+    _item(
+        "cp-06",
+        "bds",
+        6,
+        "Vay mua nhà 2 tỷ trong 20 năm: tính lãi và tiền trả hằng tháng",
+        "utility",
+        "seo",
+        "SEO + công cụ tính lãi vay",
+        "/tien-ich/tinh-lai-vay",
+    ),
+    _item(
+        "cp-07",
+        "varena",
+        7,
+        "Chọn vợt cầu lông cho người mới: so sánh theo ngân sách",
+        "article",
+        "seo",
+        "SEO V-Arena + Facebook",
+    ),
+    _item(
+        "cp-08",
+        "iqkids",
+        8,
+        "Chọn khu dân cư gần trường cho phụ huynh có con tiểu học",
+        "article",
+        "seo",
+        "SEO IQ Kids + Zalo phụ huynh",
+        "/nam-hoa-xuan",
+    ),
+    _item(
+        "cp-09",
+        "bds",
+        9,
+        "Đất nền Nam Đà Nẵng theo ngân sách 2-5 tỷ: so sánh khu vực",
+        "article",
+        "facebook",
+        "Facebook Page BĐS + SEO",
+        "/nam-hoa-xuan/dat-nen",
+    ),
+    _item(
+        "cp-10",
+        "farm",
+        10,
+        "Chi phí sinh hoạt và đi chợ cho gia đình mới chuyển nhà",
+        "article",
+        "seo",
+        "SEO Nông Sản Xanh + Facebook",
+    ),
+    _item(
+        "cp-11",
+        "bds",
+        11,
+        "Nhà phố 3-5 tỷ Nam Đà Nẵng: chọn khu theo ngân sách gia đình",
+        "article",
+        "facebook",
+        "Facebook Page BĐS + SEO",
+        "/nam-hoa-xuan/nha-pho",
+    ),
+    _item(
+        "cp-12",
+        "varena",
+        12,
+        "Sân cầu lông quanh Nam Hòa Xuân: cộng đồng nào phù hợp người mới?",
+        "article",
+        "seo",
+        "SEO V-Arena + nhóm cộng đồng",
+        "/nam-hoa-xuan",
+    ),
+    _item(
+        "cp-13",
+        "bds",
+        13,
+        "Khu dân cư gần trường và chợ quanh Nam Hòa Xuân: gợi ý cho gia đình trẻ",
+        "article",
+        "seo",
+        "SEO BĐS + Facebook",
+        "/nam-hoa-xuan",
+    ),
+    _item(
+        "cp-14",
+        "iqkids",
+        14,
+        "Bảng tính nhẩm vui cho bé: mẹo luyện mỗi ngày 10 phút",
+        "game",
+        "facebook",
+        "Facebook phụ huynh + Zalo nhóm lớp",
+    ),
 ]
 
 
@@ -241,12 +220,25 @@ def _tag_target_url(url: str, *, service_key: str, item_id: str) -> str:
     return f"{url}{separator}{extra}"
 
 
+def _clean_metrics(raw_metrics) -> dict:
+    source = raw_metrics if isinstance(raw_metrics, dict) else {}
+    result = {}
+    for field in METRIC_FIELDS:
+        try:
+            number = int(float(source.get(field) or 0))
+        except (TypeError, ValueError):
+            number = 0
+        result[field] = max(0, number)
+    return result
+
+
 def _default_item(item: dict) -> dict:
     copy = deepcopy(item)
-    copy.setdefault("metrics", {field: 0 for field in METRIC_FIELDS})
-    for field in METRIC_FIELDS:
-        copy["metrics"].setdefault(field, 0)
-    copy.setdefault("metrics_source", "not_connected")
+    copy["metrics"] = _clean_metrics(copy.get("metrics"))
+    metrics_source = str(copy.get("metrics_source") or "not_connected").strip().lower()
+    if metrics_source not in ALLOWED_METRICS_SOURCES:
+        metrics_source = "not_connected"
+    copy["metrics_source"] = metrics_source
     copy.setdefault("decision", "pending")
     copy.setdefault("decision_note", "")
     copy.setdefault("approval_status", "pending")
@@ -301,7 +293,7 @@ def _normalize_item(raw: dict, index: int) -> dict:
         raise_error(400, "Mục kế hoạch nội dung không hợp lệ.")
     service_key = str(raw.get("service_key") or "").strip().lower()
     if service_key not in SERVICE_KEYS:
-        raise_error(400, "Dịch vụ trong kế hoạch nội dung không hợp lệ.")
+        raise_error(400, f"Dịch vụ trong kế hoạch nội dung không hợp lệ (dịch vụ {service_key}).")
     title = str(raw.get("title") or "").strip()
     if not title:
         raise_error(400, "Tiêu đề nội dung không được để trống.")
@@ -325,6 +317,9 @@ def _normalize_item(raw: dict, index: int) -> dict:
     decision = str(raw.get("decision") or "pending").strip().lower()
     if decision not in ALLOWED_DECISIONS:
         raise_error(400, "Quyết định giữ/sửa/dừng không hợp lệ.")
+    metrics_source = str(raw.get("metrics_source") or "not_connected").strip().lower()
+    if metrics_source not in ALLOWED_METRICS_SOURCES:
+        metrics_source = "not_connected"
     item_id = str(raw.get("id") or f"cp-{index + 1:02d}").strip()[:64] or f"cp-{index + 1:02d}"
     return {
         "id": item_id,
@@ -339,7 +334,7 @@ def _normalize_item(raw: dict, index: int) -> dict:
         "approval_status": approval_status,
         "approval_note": str(raw.get("approval_note") or "").strip()[:300],
         "metrics": _validate_metrics(raw.get("metrics")),
-        "metrics_source": str(raw.get("metrics_source") or "manual").strip()[:32],
+        "metrics_source": metrics_source,
         "decision": decision,
         "decision_note": str(raw.get("decision_note") or "").strip()[:500],
     }
@@ -358,6 +353,8 @@ def _decorate(plan: dict, *, source: str) -> dict:
         "start_date": start.isoformat(),
         "review_day": 14,
         "review_date": (start + timedelta(days=14)).isoformat(),
+        "total_days": 14,
+        "metric_fields": list(METRIC_FIELDS),
         "decision_rule": DECISION_RULE,
         "source": source,
         "updated_at": plan.get("updated_at"),
@@ -412,8 +409,7 @@ def save_content_plan(db: Session, payload: dict) -> dict:
             raise_error(400, "Mã mục kế hoạch bị trùng.")
         seen.add(item["id"])
     start_date = _normalize_date(payload.get("start_date"))
-    now_iso = utcnow().isoformat() + "Z"
-    stored = {"start_date": start_date, "items": items, "updated_at": now_iso}
+    stored = {"start_date": start_date, "items": items, "updated_at": saigon_now_iso()}
     set_json_setting(db, PLAN_KEY, stored)
     return _decorate(stored, source="stored")
 
@@ -450,11 +446,10 @@ def update_content_plan_item(db: Session, item_id: str, updates: dict) -> dict:
     merged["id"] = item_id
     normalized = _normalize_item(merged, items.index(target))
     items[items.index(target)] = normalized
-    now_iso = utcnow().isoformat() + "Z"
     stored_payload = {
         "start_date": _normalize_date(stored.get("start_date")),
         "items": items,
-        "updated_at": now_iso,
+        "updated_at": saigon_now_iso(),
     }
     set_json_setting(db, PLAN_KEY, stored_payload)
     return _decorate(stored_payload, source="stored")
@@ -469,8 +464,12 @@ def plan_summary(plan: dict, service_key: str | None = None) -> dict:
         "review_date": plan.get("review_date"),
         "source": plan.get("source"),
         "total": len(items),
+        "total_days": 14,
         "published": sum(1 for item in items if item.get("status") == "published"),
         "pending_approval": sum(1 for item in items if item.get("approval_status", "pending") == "pending"),
         "approved": sum(1 for item in items if item.get("approval_status") == "approved"),
         "with_decision": sum(1 for item in items if item.get("decision") != "pending"),
+        "metrics_not_connected": sum(
+            1 for item in items if item.get("metrics_source", "not_connected") == "not_connected"
+        ),
     }

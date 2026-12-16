@@ -58,7 +58,7 @@ path trả 301 đúng đích, không tự vòng/không chuỗi.
 
 ## Trạng thái thực tế 2026-12-16 (staging bằng IP, chưa cutover production)
 
-- Tên miền BĐS đang chạy thật là **bdsnamdanang.vn**; `bdsdanang.site` đã 301 per-URL. Đợt này **không** đổi DNS/TLS/nginx/canonical/sitemap/robots/redirect production và **không** chuyển sang `nhadatnamdanang.vn`.
+- Tên miền BĐS đang chạy thật được giữ nguyên; đợt này **không** đổi DNS/TLS/nginx/canonical/sitemap/robots/redirect production và **không** đổi sang tên miền khác.
 - CMS staging đang chạy trên VPS `112.213.87.124` bằng IP `http://112.213.87.124:3180` (systemd `ecosystem-cms-staging`), tách khỏi BĐS production; không có vhost nginx production nào bị sửa.
 - Các template trong thư mục này vẫn dùng placeholder, không hard-code tên miền/secret; khi được duyệt cutover mới điền giá trị thật từ env/DB.
 - Backup/rollback staging và báo cáo 3 cột chi tiết ở `docs/refactor/PYTHON-REACT-MVP.md` mục 14.

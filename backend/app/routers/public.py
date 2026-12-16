@@ -47,6 +47,7 @@ def _request_event_fields(request: Request, body: dict | None, base: dict | None
         client_ip=_client_ip(request),
         query_params=request.query_params,
         base=base,
+        host=request.headers.get("host"),
     )
 
 

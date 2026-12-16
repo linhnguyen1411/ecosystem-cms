@@ -1,4 +1,8 @@
-"""Báo cáo, dashboard và sức khỏe cho CMS dịch vụ (BĐS, V-Arena, IQ Kids, Nông Sản Xanh)."""
+"""Báo cáo, dashboard và sức khỏe cho CMS dịch vụ (BĐS, V-Arena, Nông Sản Xanh, IQ Kids).
+
+Chỉ số thật (real) được tính vào KPI/biểu đồ/kênh/affiliate clicks. Sự kiện sample/smoke/kiểm thử
+được tách riêng và loại mặc định. CMS chung không đo lead/liên hệ của nghiệp vụ BĐS.
+"""
 
 from __future__ import annotations
 
@@ -7,30 +11,40 @@ import shutil
 import time
 import urllib.error
 import urllib.request
-from collections import defaultdict
-from datetime import timedelta
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..models import AffiliateLink, AffiliateProduct, AnalyticsEvent, utcnow
+from ..models import AffiliateLink, AffiliateProduct, AnalyticsEvent
 from ..responses import raise_error
 from .affiliate_meta import get_all_link_meta, public_meta_fields, revenue_summary
 from .analytics import (
+    _normalize_channel_token as normalize_channel_token,
     channel_from_event,
     event_provenance,
     is_view_event,
+    normalize_utility_key,
     source_from_event,
 )
-from .common import iso_or_none
+from .common import VN_TZ, saigon_iso, saigon_now_iso
 from .content_plan import get_content_plan, plan_summary
 from .json_store import get_json_setting, set_json_setting
-from .reports import _parse_period, _period_payload
+from .reports import _parse_period
 from .services_registry import SERVICE_KEYS, get_service, list_services, normalize_service_key
 
 HEALTH_KEY = "service_health_v1"
 HEALTH_TIMEOUT_SECONDS = 1.5
+HEALTH_THRESHOLDS = {"slow_ms": 1200, "timeout_ms": 1500}
+SHARED_IGNORED_EVENT_TYPES = {
+    "lead_submit",
+    "call_click",
+    "zalo_click",
+    "messenger_click",
+    "viewing_book",
+}
 REPORT_GROUPS = {
     "day",
     "week",
@@ -43,6 +57,24 @@ REPORT_GROUPS = {
     "affiliate_link",
     "page",
 }
+REPORT_DEFINITIONS = {
+    "channel": (
+        "Kênh truy cập đã chuẩn hóa (facebook, zalo, google, tiktok, youtube, direct, referral, email...); "
+        "không chứa host staging hay tag smoke/test."
+    ),
+    "source": (
+        "Nguồn chi tiết hơn kênh: utm_source hoặc tên miền giới thiệu đã chuẩn hóa; "
+        "chỉ tính sự kiện thật."
+    ),
+    "service": "Gom theo dịch vụ (site_key).",
+    "day": "Gom theo ngày (giờ Việt Nam, Asia/Saigon).",
+    "week": "Gom theo tuần bắt đầu từ thứ Hai (giờ Việt Nam).",
+    "device": "Thiết bị: mobile, desktop, tablet, unknown.",
+    "content": "Nội dung/bài viết (article_id hoặc content_slug).",
+    "utility": "Công cụ tiện ích đã chuẩn hóa mã (ví dụ loan/tinh_lai_vay → tinh-lai-vay).",
+    "affiliate_link": "Link affiliate theo slug; chỉ đếm click thật.",
+    "page": "Đường dẫn trang/landing page.",
+}
 
 
 def _new_bucket() -> dict:
@@ -53,82 +85,89 @@ def _new_bucket() -> dict:
         "cta_clicks": 0,
         "utility_uses": 0,
         "affiliate_clicks": 0,
-        "leads": 0,
-        "call_clicks": 0,
-        "zalo_clicks": 0,
         "real_events": 0,
         "sample_events": 0,
+        "smoke_events": 0,
+        "excluded_events": 0,
         "sample_views": 0,
+        "smoke_views": 0,
         "sample_actions": 0,
+        "smoke_actions": 0,
     }
 
 
+def _is_counted_real(event: AnalyticsEvent) -> bool:
+    if event.event_type in SHARED_IGNORED_EVENT_TYPES:
+        return False
+    return event_provenance(event) == "real"
+
+
 def _bump(bucket: dict, event: AnalyticsEvent) -> None:
-    bucket["events"] += 1
+    if event.event_type in SHARED_IGNORED_EVENT_TYPES:
+        return
     provenance = event_provenance(event)
-    bucket[f"{provenance}_events"] += 1
-    if is_view_event(event.event_type):
-        if provenance == "sample":
-            bucket["sample_views"] += 1
+    view = is_view_event(event.event_type)
+    if provenance == "real":
+        bucket["real_events"] += 1
+        bucket["events"] += 1
+        if view:
+            bucket["views"] += 1
             return
-        bucket["views"] += 1
+        bucket["actions"] += 1
+        if event.event_type == "cta_click":
+            bucket["cta_clicks"] += 1
+        elif event.event_type == "utility_use":
+            bucket["utility_uses"] += 1
+        elif event.event_type == "affiliate_click":
+            bucket["affiliate_clicks"] += 1
         return
-    if provenance == "sample":
-        bucket["sample_actions"] += 1
-        return
-    bucket["actions"] += 1
-    if event.event_type == "cta_click":
-        bucket["cta_clicks"] += 1
-    elif event.event_type == "utility_use":
-        bucket["utility_uses"] += 1
-    elif event.event_type == "affiliate_click":
-        bucket["affiliate_clicks"] += 1
-    elif event.event_type == "lead_submit":
-        bucket["leads"] += 1
-    elif event.event_type == "call_click":
-        bucket["call_clicks"] += 1
-        bucket["cta_clicks"] += 1
-    elif event.event_type == "zalo_click":
-        bucket["zalo_clicks"] += 1
-        bucket["cta_clicks"] += 1
-    elif event.event_type == "messenger_click":
-        bucket["cta_clicks"] += 1
+    bucket[f"{provenance}_events"] += 1
+    bucket["excluded_events"] += 1
+    if view:
+        bucket[f"{provenance}_views"] += 1
+    else:
+        bucket[f"{provenance}_actions"] += 1
 
 
 def _finalize(bucket: dict, *, visitors: int | None = None) -> dict:
     result = dict(bucket)
-    views = result.get("views", 0)
-    contacts = result.get("call_clicks", 0) + result.get("zalo_clicks", 0) + result.get("leads", 0)
-    result["contacts"] = contacts
-    result["contact_rate"] = round(contacts / views, 4) if views else 0
-    result["lead_rate"] = round(result.get("leads", 0) / views, 4) if views else 0
-    real_events = result.get("real_events", 0)
-    sample_events = result.get("sample_events", 0)
-    result["data_status"] = (
-        "real" if real_events > 0 else ("sample" if sample_events > 0 else "not_connected")
-    )
+    result["excluded_events"] = result.get("sample_events", 0) + result.get("smoke_events", 0)
+    result["data_status"] = "real" if result.get("real_events", 0) > 0 else "not_connected"
     if visitors is not None:
         result["visitors"] = visitors
     return result
 
 
-def _data_note(status: str, real_events: int, sample_events: int) -> str:
-    if status == "real":
-        if sample_events:
+def _data_note(real_events: int, smoke_events: int, sample_events: int) -> str:
+    if real_events > 0:
+        if smoke_events or sample_events:
             return (
-                f"Có {real_events} sự kiện thật và {sample_events} sự kiện mẫu (seeded); "
-                "số liệu mẫu được tách riêng, không cộng vào kết luận thật."
+                f"Có {real_events} sự kiện thật trong kỳ; đã tách riêng {smoke_events} sự kiện "
+                f"smoke/kiểm thử và {sample_events} sự kiện mẫu, không cộng vào KPI/kênh/click affiliate."
             )
         return f"Có {real_events} sự kiện đo lường thật trong kỳ."
-    if status == "sample":
+    if smoke_events or sample_events:
         return (
-            f"Chỉ có {sample_events} sự kiện mẫu (seeded), chưa nối dữ liệu đo lường thật của dịch vụ."
+            "Chưa có sự kiện thật trong kỳ (chưa nối dữ liệu); "
+            f"đã loại {smoke_events} sự kiện smoke/kiểm thử và {sample_events} sự kiện mẫu khỏi KPI."
         )
     return "Chưa có sự kiện đo lường nào cho dịch vụ này trong kỳ (chưa nối dữ liệu)."
 
 
 def _meta(event: AnalyticsEvent) -> dict:
     return event.meta if isinstance(event.meta, dict) else {}
+
+
+def _saigon_date(value):
+    if value is None:
+        return None
+    if getattr(value, "tzinfo", None) is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(VN_TZ).date()
+
+
+def _event_day(event: AnalyticsEvent):
+    return _saigon_date(event.occurred_at)
 
 
 def _content_ref(event: AnalyticsEvent) -> str | None:
@@ -148,22 +187,30 @@ def _utility_ref(event: AnalyticsEvent) -> str | None:
     meta = _meta(event)
     for key in ("tool_key", "tool_id", "utility_key", "utilityKey"):
         value = meta.get(key)
-        if value not in (None, ""):
-            return str(value)
+        normalized = normalize_utility_key(value)
+        if normalized:
+            return normalized
     if event.entity_type == "utility" and event.entity_id:
-        return str(event.entity_id)
+        return normalize_utility_key(event.entity_id)
     return None
 
 
-def _page_ref(event: AnalyticsEvent) -> str:
+def _page_ref(event: AnalyticsEvent) -> str | None:
     meta = _meta(event)
-    return str(meta.get("landing_page") or meta.get("landingPage") or event.page_path or "(không rõ)")
+    value = meta.get("landing_page") or meta.get("landingPage") or event.page_path
+    text_value = str(value or "").strip()
+    if not text_value:
+        return None
+    return text_value
 
 
-def _cta_ref(event: AnalyticsEvent) -> str:
+def _cta_ref(event: AnalyticsEvent) -> str | None:
     meta = _meta(event)
-    label = meta.get("cta_label") or meta.get("cta_location") or meta.get("destination") or "(không rõ)"
-    return str(label)
+    label = meta.get("cta_label") or meta.get("cta_location") or meta.get("destination")
+    text_value = str(label or "").strip()
+    if not text_value or text_value.lower() in ("(không rõ)", "khong ro", "unknown", "n/a"):
+        return None
+    return text_value[:200]
 
 
 def _query_events(db: Session, start, end, site_key: str | None = None) -> list[AnalyticsEvent]:
@@ -179,6 +226,8 @@ def _query_events(db: Session, start, end, site_key: str | None = None) -> list[
 def _list_rows(mapping: dict[str, dict], key_name: str, *, limit: int | None = None, extra=None) -> list[dict]:
     rows = []
     for key, bucket in mapping.items():
+        if bucket.get("real_events", 0) <= 0:
+            continue
         item = {key_name: key}
         item.update(_finalize(bucket))
         if extra and key in extra:
@@ -191,15 +240,15 @@ def _list_rows(mapping: dict[str, dict], key_name: str, *, limit: int | None = N
 def _period_series(start, end, events: list[AnalyticsEvent], *, weekly: bool = False) -> list[dict]:
     buckets: dict[str, dict] = defaultdict(_new_bucket)
     for event in events:
-        day = event.occurred_at.date()
+        day = _event_day(event)
         if weekly:
             day = day - timedelta(days=day.weekday())
         _bump(buckets[day.isoformat()], event)
     series = []
-    cursor = start.date()
+    cursor = _saigon_date(start)
     if weekly:
         cursor = cursor - timedelta(days=cursor.weekday())
-    end_date = end.date()
+    end_date = _saigon_date(end)
     if (end_date - cursor).days > 366:
         cursor = end_date - timedelta(days=366)
     while cursor <= end_date:
@@ -216,13 +265,55 @@ def _period_series(start, end, events: list[AnalyticsEvent], *, weekly: bool = F
     return series
 
 
+def _period_saigon(start, end, site_key: str) -> dict:
+    return {
+        "from": saigon_iso(start),
+        "to": saigon_iso(end),
+        "site_key": site_key,
+        "timezone": "Asia/Saigon",
+    }
+
+
 def _health_target(service: dict) -> str:
-    if service.get("admin_url"):
-        return str(service["admin_url"])
+    admin_url = str(service.get("admin_url") or "").strip()
+    if admin_url:
+        return admin_url
+    public_url = str(service.get("public_url") or "").strip()
+    if public_url:
+        return public_url
     domain = str(service.get("domain") or "").strip()
     if domain:
         return domain if domain.startswith(("http://", "https://")) else f"https://{domain}"
     return ""
+
+
+def _health_quality(elapsed_ms) -> str | None:
+    if elapsed_ms is None:
+        return None
+    try:
+        return "slow" if float(elapsed_ms) > HEALTH_THRESHOLDS["slow_ms"] else "ok"
+    except (TypeError, ValueError):
+        return None
+
+
+def _health_base(service: dict) -> dict:
+    target = _health_target(service)
+    enabled = bool(target)
+    return {
+        "service_key": service["key"],
+        "target": target,
+        "thresholds": dict(HEALTH_THRESHOLDS),
+        "quality": None,
+        "uptime_note": (
+            "Chưa có dữ liệu uptime lịch sử; kết quả chỉ phản ánh lần kiểm tra gần nhất (nếu có)."
+        ),
+        "probe_enabled": enabled,
+        "probe_disabled_reason": (
+            None
+            if enabled
+            else "Chưa cấu hình URL quản trị/công khai hoặc tên miền; nút kiểm tra bị tắt."
+        ),
+    }
 
 
 def _health_store(db: Session) -> dict:
@@ -245,7 +336,6 @@ def _probe_url(url: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> tuple[bool,
         method="GET",
         headers={"User-Agent": "ecosystem-cms-health/1.0"},
     )
-    started = time.perf_counter()
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             code = int(getattr(response, "status", 0) or 0)
@@ -255,66 +345,66 @@ def _probe_url(url: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> tuple[bool,
         code = int(exc.code or 0)
         return 200 <= code < 400, code, f"HTTP {code}"
     except Exception as exc:  # noqa: BLE001
-        elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
         message = str(exc).replace("\n", " ")[:200] or exc.__class__.__name__
         return False, None, f"{exc.__class__.__name__}: {message}"
 
 
 def service_health(db: Session, service: dict, *, probe: bool = False) -> dict:
     key = service["key"]
-    target = _health_target(service)
-    now = iso_or_none(utcnow())
+    base = _health_base(service)
+    target = base["target"]
     if probe:
         if not target:
-            result = {
-                "service_key": key,
+            return {
+                **base,
                 "status": "not_connected",
-                "target": "",
                 "status_code": None,
                 "response_ms": None,
-                "last_error": "Chưa cấu hình tên miền hoặc URL quản trị cho dịch vụ.",
-                "checked_at": now,
+                "last_error": base["probe_disabled_reason"],
+                "checked_at": None,
+                "cached": False,
             }
-        else:
-            started = time.perf_counter()
-            ok, code, error = _probe_url(target)
-            elapsed = round((time.perf_counter() - started) * 1000, 1)
-            result = {
-                "service_key": key,
-                "status": "online" if ok else "offline",
-                "target": target,
-                "status_code": code,
-                "response_ms": elapsed,
-                "last_error": error if not ok else None,
-                "checked_at": now,
-            }
+        started = time.perf_counter()
+        ok, code, error = _probe_url(target)
+        elapsed = round((time.perf_counter() - started) * 1000, 1)
+        result = {
+            "service_key": key,
+            "status": "online" if ok else "offline",
+            "target": target,
+            "status_code": code,
+            "response_ms": elapsed,
+            "last_error": error if not ok else None,
+            "checked_at": saigon_now_iso(),
+            "quality": _health_quality(elapsed),
+        }
         _save_health(db, key, result)
-        return result
+        return {**base, **result, "cached": False}
 
     stored = _health_store(db)["by_service"].get(key)
     if isinstance(stored, dict) and stored.get("target") == target:
-        return {**stored, "cached": True}
+        merged = {**base, **stored, "cached": True}
+        merged["quality"] = stored.get("quality") or _health_quality(stored.get("response_ms"))
+        merged["thresholds"] = dict(HEALTH_THRESHOLDS)
+        return merged
     if not target:
         return {
-            "service_key": key,
+            **base,
             "status": "not_connected",
-            "target": "",
             "status_code": None,
             "response_ms": None,
-            "last_error": "Chưa cấu hình tên miền hoặc URL quản trị cho dịch vụ.",
+            "last_error": base["probe_disabled_reason"],
             "checked_at": None,
             "cached": False,
         }
     return {
-        "service_key": key,
+        **base,
         "status": "not_checked",
-        "target": target,
         "status_code": None,
         "response_ms": None,
         "last_error": None,
         "checked_at": None,
         "cached": False,
-        "note": "Chưa kiểm tra; dùng probe=1 để đo online/offline và thời gian phản hồi.",
+        "note": "Chưa kiểm tra; bấm kiểm tra để đo online/offline và thời gian phản hồi.",
     }
 
 
@@ -333,9 +423,7 @@ def _safe_log_info() -> dict:
                 "available": True,
                 "file": path.name,
                 "size_bytes": stat.st_size,
-                "modified_at": iso_or_none(
-                    __import__("datetime").datetime.utcfromtimestamp(stat.st_mtime)
-                ),
+                "modified_at": saigon_iso(datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc)),
                 "note": "Chỉ lấy dung lượng/thời gian cập nhật log, không đọc nội dung.",
             }
         except OSError:
@@ -372,13 +460,25 @@ def cms_health(db: Session) -> dict:
     return {
         "status": "online" if db_ok else "degraded",
         "db": "ok" if db_ok else "error",
-        "timestamp": iso_or_none(utcnow()),
+        "timestamp": saigon_now_iso(),
+        "thresholds": dict(HEALTH_THRESHOLDS),
         "cpu_count": os.cpu_count() or 0,
         "load_avg": load,
         "memory": health_router._memory_report(),
         "disk": disk_info,
         "uptime_seconds": round(time.time() - health_router._STARTED_AT, 1),
+        "uptime_note": "Uptime là thời gian tiến trình CMS đang chạy kể từ lúc khởi động.",
         "log": _safe_log_info(),
+    }
+
+
+def _click_stats() -> dict:
+    return {
+        "clicks": 0,
+        "real_clicks": 0,
+        "sample_clicks": 0,
+        "smoke_clicks": 0,
+        "last_click_at": None,
     }
 
 
@@ -398,13 +498,14 @@ def _affiliate_section(db: Session, service_key: str, events: list[AnalyticsEven
         meta = _meta(event)
         link = next((row for row in links if row.id == event.entity_id), None)
         slug = str(meta.get("slug") or (link.slug if link else event.entity_id or "(không rõ)"))
-        bucket = click_rows.setdefault(
-            slug,
-            {"clicks": 0, "real_clicks": 0, "sample_clicks": 0, "last_click_at": None},
-        )
-        bucket["clicks"] += 1
-        bucket[f"{event_provenance(event)}_clicks"] += 1
-        bucket["last_click_at"] = iso_or_none(event.occurred_at)
+        bucket = click_rows.setdefault(slug, _click_stats())
+        provenance = event_provenance(event)
+        if provenance == "real":
+            bucket["clicks"] += 1
+            bucket["real_clicks"] += 1
+            bucket["last_click_at"] = saigon_iso(event.occurred_at)
+        else:
+            bucket[f"{provenance}_clicks"] += 1
 
     links_payload = []
     recorded_total = 0.0
@@ -421,12 +522,7 @@ def _affiliate_section(db: Session, service_key: str, events: list[AnalyticsEven
             recorded_total += float(revenue["revenue_recorded"])
             evidence_count += 1
             recorded_currency = revenue["revenue_currency"] or "VND"
-        stats = click_rows.get(link.slug) or {
-            "clicks": 0,
-            "real_clicks": 0,
-            "sample_clicks": 0,
-            "last_click_at": None,
-        }
+        stats = click_rows.get(link.slug) or _click_stats()
         links_payload.append(
             {
                 "link_id": link.id,
@@ -475,7 +571,9 @@ def _affiliate_section(db: Session, service_key: str, events: list[AnalyticsEven
     return {
         "links": links_payload,
         "products": products_payload,
-        "total_clicks": sum(row["clicks"] for row in links_payload),
+        "total_clicks": sum(row["real_clicks"] for row in links_payload),
+        "sample_clicks_total": sum(row["sample_clicks"] for row in links_payload),
+        "smoke_clicks_total": sum(row["smoke_clicks"] for row in links_payload),
         "recorded_revenue_total": round(recorded_total, 2) if evidence_count else None,
         "recorded_revenue_currency": recorded_currency,
         "links_with_revenue_evidence": evidence_count,
@@ -501,6 +599,7 @@ def build_dashboard(
 
     totals = _new_bucket()
     visitors: set[str] = set()
+    type_counts: Counter = Counter()
     by_channel: dict[str, dict] = defaultdict(_new_bucket)
     by_source: dict[str, dict] = defaultdict(_new_bucket)
     by_device: dict[str, dict] = defaultdict(_new_bucket)
@@ -511,21 +610,28 @@ def build_dashboard(
 
     for event in events:
         _bump(totals, event)
+        if not _is_counted_real(event):
+            continue
+        type_counts[event.event_type] += 1
         visitor = event.session_id or event.visitor_id
         if visitor:
             visitors.add(str(visitor))
         _bump(by_channel[channel_from_event(event)], event)
         _bump(by_source[source_from_event(event)], event)
         _bump(by_device[str(event.device or "unknown").lower()], event)
-        _bump(by_page[_page_ref(event)], event)
+        page_ref = _page_ref(event)
+        if page_ref:
+            _bump(by_page[page_ref], event)
         content_ref = _content_ref(event)
         if content_ref:
             _bump(by_content[content_ref], event)
         utility_ref = _utility_ref(event)
         if utility_ref:
             _bump(by_utility[utility_ref], event)
-        if event.event_type in ("cta_click", "call_click", "zalo_click", "messenger_click"):
-            _bump(by_cta[_cta_ref(event)], event)
+        if event.event_type == "cta_click":
+            cta_ref = _cta_ref(event)
+            if cta_ref:
+                _bump(by_cta[cta_ref], event)
 
     totals_payload = _finalize(totals, visitors=len(visitors))
     status = totals_payload["data_status"]
@@ -535,16 +641,21 @@ def build_dashboard(
 
     return {
         "service": service,
-        "period": {**_period_payload(start, end, key), "days": max(1, (end.date() - start.date()).days)},
+        "generated_at": saigon_now_iso(),
+        "period": {
+            **_period_saigon(start, end, key),
+            "days": max(1, (end.date() - start.date()).days),
+        },
         "data_status": status,
-        "data_note": _data_note(status, totals_payload["real_events"], totals_payload["sample_events"]),
+        "data_note": _data_note(
+            totals_payload["real_events"],
+            totals_payload["smoke_events"],
+            totals_payload["sample_events"],
+        ),
         "totals": totals_payload,
         "by_event_type": [
             {"event_type": event_type, "count": count}
-            for event_type, count in sorted(
-                ((name, sum(1 for event in events if event.event_type == name)) for name in {e.event_type for e in events}),
-                key=lambda pair: (-pair[1], pair[0]),
-            )
+            for event_type, count in sorted(type_counts.items(), key=lambda pair: (-pair[1], pair[0]))
         ],
         "by_day": _period_series(start, end, events),
         "by_week": _period_series(start, end, events, weekly=True),
@@ -574,17 +685,13 @@ def build_overview(
     events_all = _query_events(db, start, end, "all")
     totals = _new_bucket()
     visitors: set[str] = set()
-    by_channel: dict[str, dict] = defaultdict(_new_bucket)
-    by_day_buckets: dict[str, dict] = defaultdict(_new_bucket)
-    by_service_map: dict[str, dict] = defaultdict(_new_bucket)
     for event in events_all:
         _bump(totals, event)
+        if not _is_counted_real(event):
+            continue
         visitor = event.session_id or event.visitor_id
         if visitor:
             visitors.add(str(visitor))
-        _bump(by_channel[channel_from_event(event)], event)
-        _bump(by_day_buckets[event.occurred_at.date().isoformat()], event)
-        _bump(by_service_map[str(event.site_key or "unknown")], event)
     totals_payload = _finalize(totals, visitors=len(visitors))
     status = totals_payload["data_status"]
 
@@ -598,28 +705,25 @@ def build_overview(
             to_raw=to_raw,
             probe=probe,
         )
+        admin_url = service.get("admin_url") or ""
+        admin_enabled = bool(service.get("admin_enabled"))
         service_cards.append(
             {
                 "key": service["key"],
                 "name": service["name"],
                 "brand": service.get("brand") or service["name"],
                 "domain": service.get("domain") or "",
+                "public_url": service.get("public_url") or "",
                 "status": service.get("status") or "planned",
                 "kind": service.get("kind") or "satellite",
-                "admin_url": service.get("admin_url") or "",
-                "admin_enabled": bool(service.get("admin_enabled")),
+                "admin_url": admin_url,
+                "admin_enabled": admin_enabled,
+                "admin_ready": bool(admin_url and admin_enabled),
+                "connected": dashboard["data_status"] == "real",
                 "service": service,
                 "data_status": dashboard["data_status"],
                 "data_note": dashboard["data_note"],
                 "totals": dashboard["totals"],
-                "by_channel": dashboard["by_channel"][:5],
-                "affiliate": {
-                    "total_clicks": dashboard["affiliate"]["total_clicks"],
-                    "links": len(dashboard["affiliate"]["links"]),
-                    "products": len(dashboard["affiliate"]["products"]),
-                    "recorded_revenue_total": dashboard["affiliate"]["recorded_revenue_total"],
-                    "links_with_revenue_evidence": dashboard["affiliate"]["links_with_revenue_evidence"],
-                },
                 "health": dashboard["health"],
                 "content_plan_summary": dashboard["content_plan_summary"],
             }
@@ -627,17 +731,18 @@ def build_overview(
 
     plan = get_content_plan(db)
     return {
-        "generated_at": iso_or_none(utcnow()),
-        "period": {**_period_payload(start, end, "all"), "days": max(1, (end.date() - start.date()).days)},
+        "generated_at": saigon_now_iso(),
+        "period": {
+            **_period_saigon(start, end, "all"),
+            "days": max(1, (end.date() - start.date()).days),
+        },
         "data_status": status,
-        "data_note": _data_note(status, totals_payload["real_events"], totals_payload["sample_events"]),
+        "data_note": _data_note(
+            totals_payload["real_events"],
+            totals_payload["smoke_events"],
+            totals_payload["sample_events"],
+        ),
         "totals": totals_payload,
-        "by_service": [
-            {"service_key": key, **_finalize(bucket)}
-            for key, bucket in sorted(by_service_map.items(), key=lambda kv: (-kv[1]["events"], kv[0]))
-        ],
-        "by_channel": _list_rows(by_channel, "channel", limit=20),
-        "by_day": _period_series(start, end, events_all),
         "services": service_cards,
         "health": {
             "cms": cms_health(db),
@@ -665,19 +770,35 @@ def build_reports(
         raise_error(404, "Không tìm thấy dịch vụ.")
     start, end = _parse_period(days_raw, from_raw, to_raw)
     events = _query_events(db, start, end, normalized_service)
-    channel_filter = str(channel or "").strip().lower()
-    if channel_filter:
+
+    available_channels = sorted(
+        {
+            channel_from_event(event)
+            for event in events
+            if _is_counted_real(event) and channel_from_event(event)
+        }
+    )
+
+    raw_channel = str(channel or "").strip()
+    channel_filter = None
+    if raw_channel:
+        channel_filter = normalize_channel_token(raw_channel)
+        if not channel_filter:
+            raise_error(400, "Bộ lọc kênh không hợp lệ hoặc là giá trị kiểm thử.")
         events = [event for event in events if channel_from_event(event) == channel_filter]
     if group == "affiliate_link":
         events = [event for event in events if event.event_type == "affiliate_click"]
 
     buckets: dict[str, dict] = defaultdict(_new_bucket)
     for event in events:
+        if not _is_counted_real(event):
+            continue
         meta = _meta(event)
+        key: str | None
         if group == "day":
-            key = event.occurred_at.date().isoformat()
+            key = _event_day(event).isoformat()
         elif group == "week":
-            day = event.occurred_at.date()
+            day = _event_day(event)
             key = (day - timedelta(days=day.weekday())).isoformat()
         elif group == "service":
             key = str(event.site_key or "unknown")
@@ -688,17 +809,19 @@ def build_reports(
         elif group == "device":
             key = str(event.device or "unknown").lower()
         elif group == "content":
-            key = _content_ref(event) or "(không rõ)"
+            key = _content_ref(event)
         elif group == "utility":
-            key = _utility_ref(event) or "(không rõ)"
+            key = _utility_ref(event)
         elif group == "page":
             key = _page_ref(event)
         else:  # affiliate_link
-            key = str(meta.get("slug") or event.entity_id or "(không rõ)")
+            key = str(meta.get("slug") or event.entity_id or "").strip() or None
+        if key is None or key == "":
+            continue
         _bump(buckets[key], event)
 
     key_name = "affiliate_link" if group == "affiliate_link" else group
-    rows = _list_rows(buckets, key_name, extra=None)
+    rows = _list_rows(buckets, key_name)
     if group in ("day", "week"):
         rows.sort(key=lambda row: row[key_name])
     totals = _new_bucket()
@@ -707,16 +830,22 @@ def build_reports(
     totals_payload = _finalize(totals)
     status = totals_payload["data_status"]
     return {
-        "generated_at": iso_or_none(utcnow()),
+        "generated_at": saigon_now_iso(),
         "period": {
-            **_period_payload(start, end, normalized_service),
+            **_period_saigon(start, end, normalized_service),
             "days": max(1, (end.date() - start.date()).days),
         },
         "service_key": normalized_service,
         "group_by": group,
-        "channel": channel_filter or None,
+        "channel": channel_filter,
+        "available_channels": available_channels,
+        "definitions": dict(REPORT_DEFINITIONS),
         "data_status": status,
-        "data_note": _data_note(status, totals_payload["real_events"], totals_payload["sample_events"]),
+        "data_note": _data_note(
+            totals_payload["real_events"],
+            totals_payload["smoke_events"],
+            totals_payload["sample_events"],
+        ),
         "totals": totals_payload,
         "rows": rows,
     }

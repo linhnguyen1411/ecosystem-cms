@@ -196,8 +196,8 @@ def validate_article(article: dict, *, others: list[dict] | None = None) -> list
     bds_links = article.get("bds_links") or []
     if not isinstance(bds_links, list):
         bds_links = []
-    if not (1 <= len(bds_links) <= 3):
-        errors.append("Mỗi bài cần từ 1 đến 3 liên kết ngữ cảnh về BĐS.")
+    if len(bds_links) > 3:
+        errors.append("Mỗi bài tối đa 3 liên kết ngữ cảnh về BĐS (chỉ thêm khi thực sự liên quan).")
     bds_seen_href: set[str] = set()
     bds_anchors: set[str] = set()
     bds_confirmed = 0

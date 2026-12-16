@@ -344,6 +344,7 @@ def deal_click_redirect(
         user_agent=request.headers.get("user-agent"),
         referrer=request.headers.get("referer"),
         client_ip=vault.request_client_ip(request),
+        host=request.headers.get("host"),
     )
     return RedirectResponse(
         url=result["redirect_url"],

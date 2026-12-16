@@ -31,6 +31,7 @@ def _event_kwargs(request: Request, body: dict, base: dict | None = None) -> dic
         client_ip=_client_ip(request),
         query_params=request.query_params,
         base=base,
+        host=request.headers.get("host"),
     )
 
 

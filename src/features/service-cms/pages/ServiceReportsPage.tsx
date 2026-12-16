@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, TrendingUp } from 'lucide-react';
 import { getServiceReports, type ServiceReports } from '../services/serviceCmsApi';
-import { DataNoteBanner, KpiCard, StatusBadge, inputClass, serviceLabel } from '../components/ui';
+import { DataNoteBanner, KpiCard, SERVICE_ORDER, StatusBadge, inputClass, serviceLabel } from '../components/ui';
 
 type Notify = (message: string, type?: 'success' | 'error' | 'info') => void;
 
 const SERVICES = [
   { value: 'all', label: 'Tất cả dịch vụ' },
-  { value: 'bds', label: 'BĐS' },
-  { value: 'varena', label: 'V-Arena' },
-  { value: 'iqkids', label: 'IQ Kids' },
-  { value: 'farm', label: 'Nông Sản Xanh' },
+  ...SERVICE_ORDER.map(key => ({ value: key, label: serviceLabel(key) })),
 ];
 
 const GROUPS = [
@@ -26,15 +23,21 @@ const GROUPS = [
   { value: 'affiliate_link', label: 'Theo link affiliate' },
 ];
 
-const CHANNELS = [
-  { value: '', label: 'Mọi kênh' },
-  { value: 'google', label: 'Google' },
-  { value: 'facebook', label: 'Facebook' },
-  { value: 'zalo', label: 'Zalo' },
-  { value: 'tiktok', label: 'TikTok' },
-  { value: 'direct', label: 'Direct' },
-  { value: 'referral', label: 'Referral' },
-];
+const CHANNEL_LABELS: Record<string, string> = {
+  google: 'Google',
+  facebook: 'Facebook',
+  zalo: 'Zalo',
+  tiktok: 'TikTok',
+  youtube: 'YouTube',
+  direct: 'Truy cập trực tiếp',
+  referral: 'Trang giới thiệu',
+  email: 'Email',
+  other: 'Khác',
+};
+
+function channelLabel(value: string): string {
+  return CHANNEL_LABELS[value] || value;
+}
 
 function num(value: unknown): number {
   const n = Number(value);
@@ -44,6 +47,21 @@ function num(value: unknown): number {
 function text(value: unknown): string {
   if (value === null || value === undefined) return '';
   return String(value);
+}
+
+function formatTime(value?: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Saigon',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
 }
 
 export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
@@ -78,19 +96,31 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!report) return;
+    if (channel && !report.available_channels.includes(channel)) {
+      setChannel('');
+    }
+  }, [report, channel]);
+
   const rowKey = report?.group_by === 'affiliate_link' ? 'affiliate_link' : report?.group_by || 'service';
   const rows = report?.rows || [];
+  const availableChannels = report?.available_channels || [];
+  const activeDefinition = useMemo(() => {
+    if (!report) return '';
+    return report.definitions?.[groupBy] || '';
+  }, [report, groupBy]);
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-            <TrendingUp className="h-5 w-5 text-rose-400" /> Báo cáo dịch vụ
+            <TrendingUp className="h-5 w-5 shrink-0 text-rose-400" /> Báo cáo dịch vụ
           </h2>
           <p className="text-xs text-slate-400">
-            Báo cáo theo ngày/tuần, dịch vụ, kênh, nội dung, tiện ích và link affiliate; tách riêng dữ liệu thật, mẫu,
-            chưa nối.
+            Chỉ tính sự kiện thật; sự kiện kiểm thử/smoke và mẫu được tách riêng. Kênh là nhóm truy cập đã chuẩn hóa,
+            nguồn là chi tiết hơn (utm_source hoặc tên miền giới thiệu).
           </p>
         </div>
         <button
@@ -102,7 +132,7 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <select value={days} onChange={e => setDays(Number(e.target.value))} className={inputClass}>
           <option value={7}>7 ngày</option>
           <option value={14}>14 ngày</option>
@@ -123,16 +153,20 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
             </option>
           ))}
         </select>
-        <select value={channel} onChange={e => setChannel(e.target.value)} className={inputClass}>
-          {CHANNELS.map(item => (
-            <option key={item.value} value={item.value}>
-              {item.label}
+        <select
+          value={channel}
+          onChange={e => setChannel(e.target.value)}
+          className={inputClass}
+          disabled={availableChannels.length === 0 && !channel}
+          title={availableChannels.length === 0 ? 'Chưa có kênh thật trong kỳ' : undefined}
+        >
+          <option value="">{availableChannels.length === 0 ? 'Chưa có kênh thật' : 'Mọi kênh'}</option>
+          {availableChannels.map(value => (
+            <option key={value} value={value}>
+              {channelLabel(value)}
             </option>
           ))}
         </select>
-        <div className="flex items-center rounded-xl border border-slate-800 bg-slate-950/60 px-3 text-xs text-slate-400">
-          Dữ liệu thật/mẫu/chưa nối
-        </div>
       </div>
 
       {loading && !report ? (
@@ -141,27 +175,34 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
         <>
           <DataNoteBanner status={report.data_status} note={report.data_note} />
           <div className="rounded-xl border border-slate-800 bg-slate-900/30 px-3 py-2 text-[11px] text-slate-400">
-            Kỳ: {text(report.period.from)} → {text(report.period.to)} · Dịch vụ:{' '}
-            {report.service_key === 'all' ? 'Tất cả' : serviceLabel(report.service_key)} · Nhóm:{' '}
+            Kỳ: {formatTime(String(report.period.from || ''))} → {formatTime(String(report.period.to || ''))} (giờ Việt
+            Nam) · Dịch vụ: {report.service_key === 'all' ? 'Tất cả' : serviceLabel(report.service_key)} · Nhóm:{' '}
             {GROUPS.find(item => item.value === report.group_by)?.label || report.group_by}
-            {report.channel ? ` · Kênh: ${report.channel}` : ''}
+            {report.channel ? ` · Kênh: ${channelLabel(report.channel)}` : ''}
           </div>
+          {activeDefinition && (
+            <p className="rounded-xl border border-slate-800 bg-slate-900/20 px-3 py-2 text-[11px] text-slate-500">
+              Định nghĩa nhóm đang xem: {activeDefinition}
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <KpiCard label="Lượt xem" value={num(report.totals.views)} accent="text-rose-300" />
             <KpiCard label="Tương tác" value={num(report.totals.actions)} />
             <KpiCard label="Click CTA" value={num(report.totals.cta_clicks)} />
             <KpiCard label="Dùng tiện ích" value={num(report.totals.utility_uses)} />
-            <KpiCard label="Affiliate click" value={num(report.totals.affiliate_clicks)} />
-            <KpiCard label="Lead" value={num(report.totals.leads)} />
-            <KpiCard label="Liên hệ" value={num(report.totals.contacts)} />
-            <KpiCard label="Sự kiện thật" value={num(report.totals.real_events)} hint={`${num(report.totals.sample_events)} mẫu`} />
+            <KpiCard label="Click affiliate" value={num(report.totals.affiliate_clicks)} />
+            <KpiCard label="Sự kiện thật" value={num(report.totals.real_events)} />
+            <KpiCard label="Kiểm thử/smoke (loại)" value={num(report.totals.smoke_events)} accent="text-amber-300" />
+            <KpiCard label="Mẫu (loại)" value={num(report.totals.sample_events)} accent="text-amber-300" />
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
+          <div className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
             <h3 className="mb-2 text-sm font-bold text-white">Chi tiết theo {rowKey}</h3>
             {rows.length === 0 ? (
-              <p className="text-xs text-slate-500">Chưa có dữ liệu trong kỳ / bộ lọc này.</p>
+              <p className="text-xs text-slate-500">
+                Chưa có sự kiện thật trong kỳ / bộ lọc này. Không hiển thị số 0 như dữ liệu đã đo.
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="min-w-full text-left text-xs">
@@ -173,8 +214,8 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
                       <th className="whitespace-nowrap px-2 py-1.5">CTA</th>
                       <th className="whitespace-nowrap px-2 py-1.5">Tiện ích</th>
                       <th className="whitespace-nowrap px-2 py-1.5">Affiliate</th>
-                      <th className="whitespace-nowrap px-2 py-1.5">Lead</th>
                       <th className="whitespace-nowrap px-2 py-1.5">Sự kiện thật</th>
+                      <th className="whitespace-nowrap px-2 py-1.5">Kiểm thử</th>
                       <th className="whitespace-nowrap px-2 py-1.5">Mẫu</th>
                       <th className="whitespace-nowrap px-2 py-1.5">Loại dữ liệu</th>
                     </tr>
@@ -185,15 +226,17 @@ export default function ServiceReportsPage({ onNotify }: { onNotify: Notify }) {
                         <td className="max-w-[280px] truncate px-2 py-1.5 font-medium text-white">
                           {rowKey === 'service'
                             ? serviceLabel(text(row[rowKey]))
-                            : text(row[rowKey]) || '—'}
+                            : rowKey === 'channel'
+                              ? channelLabel(text(row[rowKey]))
+                              : text(row[rowKey]) || '—'}
                         </td>
                         <td className="px-2 py-1.5">{num(row.views)}</td>
                         <td className="px-2 py-1.5">{num(row.actions)}</td>
                         <td className="px-2 py-1.5">{num(row.cta_clicks)}</td>
                         <td className="px-2 py-1.5">{num(row.utility_uses)}</td>
                         <td className="px-2 py-1.5">{num(row.affiliate_clicks)}</td>
-                        <td className="px-2 py-1.5">{num(row.leads)}</td>
                         <td className="px-2 py-1.5">{num(row.real_events)}</td>
+                        <td className="px-2 py-1.5">{num(row.smoke_events)}</td>
                         <td className="px-2 py-1.5">{num(row.sample_events)}</td>
                         <td className="px-2 py-1.5">
                           <StatusBadge status={text(row.data_status)} />

@@ -518,6 +518,7 @@ def redirect_affiliate(slug: str, request: Request, db: Session = Depends(get_db
         referrer_header=referer,
         client_ip=client_ip,
         query_params=request.query_params,
+        host=request.headers.get("host"),
     )
     fields["entity_type"] = "affiliate_link"
     fields["entity_id"] = link.id

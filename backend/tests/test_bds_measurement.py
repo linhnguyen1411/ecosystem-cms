@@ -249,23 +249,24 @@ def test_bds_dashboard_separates_real_measurement_and_counts_cta(client, db_sess
     assert dash.status_code == 200, dash.text
     data = dash.json()["data"]
     assert data["data_status"] == "real"
-    assert data["totals"]["real_events"] == 6
+    # phone_click (call_click) thuộc nhóm liên hệ BĐS, CMS chung bỏ qua.
+    assert data["totals"]["real_events"] == 5
     assert data["totals"]["sample_events"] == 1
     assert data["totals"]["views"] == 3  # page_view + utility_view + property_view; sample excluded
     assert data["totals"]["sample_views"] == 1
-    assert data["totals"]["cta_clicks"] == 2  # explicit cta_click + phone_click CTA
-    assert data["totals"]["call_clicks"] == 1
+    assert data["totals"]["cta_clicks"] == 1  # chỉ cta_click tường minh; phone_click không tính
+    assert "call_clicks" not in data["totals"]
     assert data["totals"]["affiliate_clicks"] == 1
     channels = {row["channel"]: row for row in data["by_channel"]}
     assert channels["google"]["views"] == 1
     assert channels["facebook"]["views"] == 1
     top_cta = {row["cta"]: row for row in data["top_cta"] if row.get("cta")}
     assert top_cta["Xem nhà theo ngân sách"]["cta_clicks"] == 1
-    assert top_cta["Gọi điện (header)"]["cta_clicks"] == 1
+    assert "Gọi điện (header)" not in top_cta
 
     report = client.get("/api/service-cms/reports?service_key=bds&group_by=channel", headers=headers)
     assert report.status_code == 200, report.text
     rdata = report.json()["data"]
     assert rdata["data_status"] == "real"
-    assert rdata["totals"]["real_events"] == 6
+    assert rdata["totals"]["real_events"] == 5
     assert rdata["totals"]["sample_events"] == 1

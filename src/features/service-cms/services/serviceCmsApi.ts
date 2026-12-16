@@ -9,6 +9,7 @@ export type ServiceConfig = {
   status: string;
   path: string;
   features: Record<string, unknown>;
+  public_url: string;
   admin_url: string;
   admin_enabled: boolean;
   hotline: string;
@@ -28,6 +29,7 @@ export type ServiceConfigPayload = Partial<{
   hotline: string;
   admin_url: string;
   admin_enabled: boolean;
+  public_url: string;
   path: string;
   features: Record<string, unknown>;
   notes: string;
@@ -41,16 +43,14 @@ export type MetricTotals = {
   cta_clicks: number;
   utility_uses: number;
   affiliate_clicks: number;
-  leads: number;
-  call_clicks: number;
-  zalo_clicks: number;
-  contacts: number;
-  contact_rate: number;
-  lead_rate: number;
   real_events: number;
   sample_events: number;
+  smoke_events: number;
+  excluded_events: number;
   sample_views: number;
+  smoke_views: number;
   sample_actions: number;
+  smoke_actions: number;
   visitors?: number;
   data_status: 'real' | 'sample' | 'not_connected' | string;
 };
@@ -61,11 +61,46 @@ export type ServiceHealth = {
   service_key: string;
   status: string;
   target: string;
+  thresholds?: { slow_ms: number; timeout_ms: number };
+  quality?: string | null;
+  uptime_note?: string;
+  probe_enabled?: boolean;
+  probe_disabled_reason?: string | null;
   status_code?: number | null;
   response_ms?: number | null;
   last_error?: string | null;
   checked_at?: string | null;
+  cached?: boolean;
   note?: string | null;
+};
+
+export type CmsHealth = {
+  status: string;
+  db: string;
+  timestamp: string;
+  thresholds?: { slow_ms: number; timeout_ms: number };
+  cpu_count?: number;
+  load_avg?: number[] | null;
+  memory?: Record<string, unknown> | null;
+  disk?: Record<string, unknown> | null;
+  uptime_seconds?: number;
+  uptime_note?: string;
+  log?: Record<string, unknown>;
+};
+
+export type MetricRow = {
+  events: number;
+  views: number;
+  actions: number;
+  cta_clicks: number;
+  utility_uses: number;
+  affiliate_clicks: number;
+  real_events: number;
+  sample_events: number;
+  smoke_events: number;
+  excluded_events: number;
+  data_status: string;
+  [key: string]: unknown;
 };
 
 export type AffiliateLinkStat = {
@@ -92,24 +127,27 @@ export type AffiliateLinkStat = {
 
 export type ServiceDashboard = {
   service: ServiceConfig;
-  period: { from?: string; to?: string; days?: number; [key: string]: unknown };
+  generated_at: string;
+  period: { from?: string; to?: string; days?: number; timezone?: string; site_key?: string };
   data_status: DataStatus;
   data_note: string;
   totals: MetricTotals;
   by_event_type: Array<{ event_type: string; count: number }>;
   by_day: Array<Record<string, unknown>>;
   by_week: Array<Record<string, unknown>>;
-  by_channel: Array<Record<string, unknown>>;
-  by_source: Array<Record<string, unknown>>;
-  by_device: Array<Record<string, unknown>>;
-  top_pages: Array<Record<string, unknown>>;
-  top_content: Array<Record<string, unknown>>;
-  top_utilities: Array<Record<string, unknown>>;
-  top_cta: Array<Record<string, unknown>>;
+  by_channel: MetricRow[];
+  by_source: MetricRow[];
+  by_device: MetricRow[];
+  top_pages: MetricRow[];
+  top_content: MetricRow[];
+  top_utilities: MetricRow[];
+  top_cta: MetricRow[];
   affiliate: {
     links: AffiliateLinkStat[];
     products: Array<Record<string, unknown>>;
     total_clicks: number;
+    sample_clicks_total?: number;
+    smoke_clicks_total?: number;
     recorded_revenue_total?: number | null;
     recorded_revenue_currency?: string | null;
     links_with_revenue_evidence?: number;
@@ -119,41 +157,35 @@ export type ServiceDashboard = {
   content_plan_summary: Record<string, unknown>;
 };
 
-export type ServiceOverview = {
-  generated_at: string;
-  period: Record<string, unknown>;
+export type ServiceOverviewCard = {
+  key: string;
+  name: string;
+  brand?: string;
+  domain: string;
+  public_url: string;
+  status: string;
+  kind: string;
+  admin_url: string;
+  admin_enabled: boolean;
+  admin_ready: boolean;
+  connected: boolean;
+  service: ServiceConfig;
   data_status: DataStatus;
   data_note: string;
   totals: MetricTotals;
-  by_service: Array<Record<string, unknown>>;
-  by_channel: Array<Record<string, unknown>>;
-  by_day: Array<Record<string, unknown>>;
-  services: Array<{
-    key: string;
-    name: string;
-    brand?: string;
-    domain: string;
-    status: string;
-    kind: string;
-    admin_url: string;
-    admin_enabled: boolean;
-    service: ServiceConfig;
-    data_status: DataStatus;
-    data_note: string;
-    totals: MetricTotals;
-    by_channel: Array<Record<string, unknown>>;
-    affiliate: {
-      total_clicks: number;
-      links: number;
-      products: number;
-      recorded_revenue_total?: number | null;
-      links_with_revenue_evidence?: number;
-    };
-    health: ServiceHealth;
-    content_plan_summary: Record<string, unknown>;
-  }>;
+  health: ServiceHealth;
+  content_plan_summary: Record<string, unknown>;
+};
+
+export type ServiceOverview = {
+  generated_at: string;
+  period: { from?: string; to?: string; days?: number; timezone?: string; site_key?: string };
+  data_status: DataStatus;
+  data_note: string;
+  totals: MetricTotals;
+  services: ServiceOverviewCard[];
   health: {
-    cms: Record<string, unknown>;
+    cms: CmsHealth;
     services: ServiceHealth[];
   };
   content_plan_summary: Record<string, unknown>;
@@ -161,14 +193,16 @@ export type ServiceOverview = {
 
 export type ServiceReports = {
   generated_at: string;
-  period: Record<string, unknown>;
+  period: { from?: string; to?: string; days?: number; timezone?: string; site_key?: string };
   service_key: string;
   group_by: string;
   channel?: string | null;
+  available_channels: string[];
+  definitions: Record<string, string>;
   data_status: DataStatus;
   data_note: string;
   totals: MetricTotals;
-  rows: Array<Record<string, unknown>>;
+  rows: MetricRow[];
 };
 
 export type ContentPlanItem = {
@@ -183,54 +217,80 @@ export type ContentPlanItem = {
   status: string;
   approval_status: string;
   approval_note?: string;
-  metrics: { views: number; clicks: number; affiliate_clicks: number; leads: number; orders: number };
+  metrics: { views: number; clicks: number; utility_uses: number; affiliate_clicks: number };
   metrics_source: string;
   decision: string;
   decision_note: string;
   scheduled_date: string;
 };
 
+export type ContentPlanSummary = {
+  start_date?: string;
+  review_date?: string;
+  source?: string;
+  total: number;
+  total_days: number;
+  published: number;
+  pending_approval: number;
+  approved: number;
+  with_decision: number;
+  metrics_not_connected: number;
+};
+
 export type ContentPlan = {
   start_date: string;
   review_day: number;
   review_date: string;
+  total_days: number;
+  metric_fields: string[];
   decision_rule: string;
   source: string;
   updated_at?: string | null;
   items: ContentPlanItem[];
-  summary: Record<string, unknown>;
+  summary: ContentPlanSummary;
+};
+
+export type SatelliteValidationEntry = {
+  file: string;
+  service_key?: string;
+  slug?: string;
+  title?: string;
+  valid?: boolean;
+  errors: string[];
+};
+
+export type SatelliteArticle = {
+  service_key: string;
+  slug: string;
+  title: string;
+  meta_title: string;
+  meta_description: string;
+  excerpt: string;
+  body_html: string;
+  canonical_path: string;
+  canonical_url: string;
+  domain_configured: boolean;
+  public_url: string;
+  author: string;
+  published_at: string;
+  updated_at: string;
+  approval_status: string;
+  approval_note: string;
+  public_visible: boolean;
+  robots: string;
+  sitemap: boolean;
+  internal_links: Array<{ href: string; anchor: string }>;
+  bds_links: Array<{ href: string; anchor: string; context?: string }>;
+  affiliate_links: Array<{ href: string; anchor: string; rel?: string }>;
+  sources: string[];
 };
 
 export type SatelliteReport = {
-  report: Array<{
-    file: string;
-    service_key: string;
-    slug: string;
-    title: string;
-    valid: boolean;
-    errors: string[];
-  }>;
-  errors: Array<Record<string, unknown>>;
+  report: SatelliteValidationEntry[];
+  errors: SatelliteValidationEntry[];
   total: number;
   valid: number;
-  articles: Array<{
-    service_key: string;
-    slug: string;
-    title: string;
-    canonical_path: string;
-    author: string;
-    published_at: string;
-    updated_at: string;
-    approval_status: string;
-    approval_note: string;
-    public_visible: boolean;
-    robots: string;
-    sitemap: boolean;
-    internal_links: Array<{ href: string; anchor: string }>;
-    bds_links: Array<{ href: string; anchor: string; context?: string }>;
-    affiliate_links: Array<{ href: string; anchor: string; rel?: string }>;
-    sources: string[];
-  }>;
+  articles: SatelliteArticle[];
 };
 
 function query(params: Record<string, string | number | boolean | undefined | null>): string {
@@ -278,7 +338,7 @@ export function getServiceReports(params: {
 
 export function getServiceHealth(probe = false): Promise<{
   generated_at: string;
-  cms: Record<string, unknown>;
+  cms: CmsHealth;
   services: ServiceHealth[];
 }> {
   return apiRequest(`/api/service-cms/health${query({ probe: probe ? 1 : undefined })}`);

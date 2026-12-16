@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -23,7 +24,7 @@ from ..models import AffiliateLink, utcnow
 from ..responses import raise_error
 from .affiliate_meta import save_link_meta
 from .analytics import build_event_fields, record_event
-from .common import new_id
+from .common import new_id, saigon_iso
 from .json_store import get_json_setting, set_json_setting
 from .services_registry import SERVICE_KEYS, normalize_service_key
 
@@ -87,7 +88,7 @@ def _now() -> datetime:
 
 
 def _now_iso() -> str:
-    return _now().isoformat() + "Z"
+    return saigon_iso(_now()) or ""
 
 
 def _parse_dt(value) -> datetime | None:
@@ -109,7 +110,30 @@ def _parse_dt(value) -> datetime | None:
 
 
 def _iso(dt: datetime | None) -> str | None:
-    return dt.isoformat() + "Z" if dt else None
+    return saigon_iso(dt)
+
+
+TEST_DEAL_PATTERN = re.compile(
+    r"(\bsmoke\b|smoke[_-]|staging|\btest\b|^test[_-]|mau-staging|dev[-_]?seed|\bsample\b)",
+    re.IGNORECASE,
+)
+TEST_DEAL_REASON = "Deal kiểm thử/smoke — không hiển thị thật"
+
+
+def deal_is_test(deal: dict) -> bool:
+    for key in (
+        "name",
+        "shop_name",
+        "source_product_id",
+        "shop_id",
+        "affiliate_link",
+        "category",
+        "image",
+    ):
+        value = str(deal.get(key) or "").strip()
+        if value and TEST_DEAL_PATTERN.search(value):
+            return True
+    return False
 
 
 def _service(value: str | None) -> str:
@@ -508,6 +532,9 @@ def _append_history(history: list, deal: dict, *, force: bool = False) -> None:
 def evaluate_deal(deal: dict, now: datetime | None = None) -> dict:
     now = now or _now()
     reasons: list[str] = []
+    is_test = deal_is_test(deal)
+    if is_test:
+        reasons.append(TEST_DEAL_REASON)
     if not deal.get("enabled", True):
         reasons.append("Tạm ẩn bởi quản trị")
     if str(deal.get("link_status") or "ok") == "broken":
@@ -528,6 +555,7 @@ def evaluate_deal(deal: dict, now: datetime | None = None) -> dict:
         reasons.append(f"Dữ liệu đồng bộ quá {MAX_AGE_HOURS} giờ")
     result = dict(deal)
     result["hidden_reasons"] = reasons
+    result["is_test"] = is_test
     result["is_visible"] = not reasons
     result["visibility_status"] = "visible" if not reasons else "hidden"
     return result
@@ -925,13 +953,21 @@ def summary(db: Session) -> dict:
     now = _now()
     by_service = {}
     hidden_reasons: dict[str, int] = {}
+    test_deals = 0
     for raw in data["deals"].values():
+        is_test = deal_is_test(raw)
+        if is_test:
+            test_deals += 1
         evaluated = evaluate_deal(raw, now)
         key = raw.get("service_key") or "bds"
         bucket = by_service.setdefault(
-            key, {"total": 0, "visible": 0, "hidden": 0}
+            key, {"total": 0, "visible": 0, "hidden": 0, "test": 0, "real": 0}
         )
         bucket["total"] += 1
+        if is_test:
+            bucket["test"] += 1
+        else:
+            bucket["real"] += 1
         if evaluated["is_visible"]:
             bucket["visible"] += 1
         else:
@@ -940,6 +976,8 @@ def summary(db: Session) -> dict:
                 hidden_reasons[reason] = hidden_reasons.get(reason, 0) + 1
     return {
         "total_deals": len(data["deals"]),
+        "real_deals": len(data["deals"]) - test_deals,
+        "test_deals": test_deals,
         "total_carts": len(data["carts"]),
         "total_assignments": len(data["assignments"]),
         "by_service": by_service,
@@ -970,6 +1008,8 @@ def _validate_deal_ids(data: dict, service_key: str, deal_ids) -> list[str]:
             raise_error(400, "Deal trong giỏ không tồn tại.")
         if deal.get("service_key") != service_key:
             raise_error(400, "Deal không thuộc dịch vụ của giỏ.")
+        if deal_is_test(deal):
+            raise_error(400, "Deal kiểm thử/smoke không được đưa vào giỏ real.")
         result.append(deal_id)
     return result
 
@@ -1224,7 +1264,7 @@ def _widget_payload(db: Session, placement_code: str, now: datetime | None = Non
     signatures = []
     for deal_id in cart.get("deal_ids") or []:
         raw = data["deals"].get(deal_id)
-        if not raw:
+        if not raw or deal_is_test(raw):
             continue
         evaluated = evaluate_deal(raw, now)
         if not evaluated.get("is_visible"):
@@ -1293,24 +1333,50 @@ def build_widget(db: Session, placement_code: str) -> tuple[dict, str]:
     return payload, etag
 
 
+def _embed_public_base(origin: str) -> tuple[str, str, bool]:
+    """Trả (base, environment, production_ready).
+
+    Ưu tiên CMS_PUBLIC_URL khi đã có tên miền HTTPS thật. Không tự bịa domain;
+    nếu chỉ có origin HTTP/IP của staging thì ghi rõ chỉ dùng staging.
+    """
+    configured = str(os.environ.get("CMS_PUBLIC_URL") or "").strip().rstrip("/")
+    candidate = configured or str(origin or "").strip().rstrip("/")
+    parsed = urllib.parse.urlparse(candidate)
+    host = parsed.hostname or ""
+    is_https = parsed.scheme == "https"
+    is_private_ip = bool(re.match(r"^(\d{1,3}\.){3}\d{1,3}$", host)) or host in ("localhost", "127.0.0.1")
+    production_ready = bool(is_https and host and not is_private_ip)
+    environment = "production" if production_ready else "staging"
+    return candidate, environment, production_ready
+
+
 def embed_code(placement_code: str, origin: str) -> dict:
     mapping = placement_map()
     if placement_code not in mapping:
         raise_error(404, "Không tìm thấy vị trí hiển thị.")
-    base = origin.rstrip("/")
+    base, environment, production_ready = _embed_public_base(origin)
     placement = mapping[placement_code]
     snippet = (
         f'<!-- Deal widget {placement_code} -->\n'
         f'<div data-deal-widget="{placement_code}"></div>\n'
         f'<script async src="{base}/widgets/deal-widget.js"></script>'
     )
+    if production_ready:
+        note = "Mã nhúng dùng tên miền HTTPS thật; có thể dán lên trang vệ tinh đã trỏ đúng tên miền."
+    else:
+        note = (
+            "Chỉ dùng để thử trên staging (đang là HTTP/IP). Chưa có tên miền HTTPS thật "
+            "trong cấu hình CMS nên chưa dùng mã này cho trang công khai."
+        )
     return {
         "placement": placement,
         "embed_html": snippet,
         "api_url": f"{base}/api/public/deal-widget?placement={urllib.parse.quote(placement_code)}",
         "script_url": f"{base}/widgets/deal-widget.js",
         "disclosure": DISCLOSURE,
-        "note": "Dán đoạn nhúng 1 lần vào trang vệ tinh; widget tự gọi API theo placement.",
+        "environment": environment,
+        "is_production_ready": production_ready,
+        "note": note,
     }
 
 
@@ -1324,6 +1390,7 @@ def click_deal(
     user_agent: str | None = None,
     referrer: str | None = None,
     client_ip: str | None = None,
+    host: str | None = None,
 ) -> dict:
     data = _load(db)
     raw = data["deals"].get(deal_id)
@@ -1362,6 +1429,7 @@ def click_deal(
         referrer_header=referrer,
         client_ip=client_ip,
         query_params=query_params or {},
+        host=host,
     )
     fields["site_key"] = raw["service_key"]
     fields["entity_type"] = "deal"
@@ -1468,8 +1536,8 @@ def sync_provider(
                 "missing_env": missing,
                 "keywords": search_terms,
                 "message": (
-                    "Đang chờ quyền Shopee Affiliate Open API "
-                    f"(thiếu {', '.join(missing)} trên server). Chưa đồng bộ, chưa tạo deal nào."
+                    "Đang chờ quyền Shopee Affiliate Open API trên server. "
+                    "Chưa đồng bộ, chưa tạo deal nào; không tạo deal mẫu."
                 ),
                 "synced_at": _now_iso(),
             }
@@ -1532,7 +1600,7 @@ def sync_provider(
             "imported": 0,
             "updated": 0,
             "keywords": search_terms,
-            "message": "Thiếu ACCESSTRADE_FEED_URL để đọc Product Feed.",
+            "message": "Thiếu cấu hình đường dẫn Product Feed của ACCESSTRADE trên server.",
             "synced_at": _now_iso(),
         }
     request = urllib.request.Request(

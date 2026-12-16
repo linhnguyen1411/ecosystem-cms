@@ -240,14 +240,16 @@ def test_measurement_dashboard_overview_and_reports(client, db_session, admin_he
     bad_report = client.get("/api/service-cms/reports?group_by=unknown", headers=admin_headers)
     assert bad_report.status_code == 400
 
-    # Dữ liệu mẫu chỉ có sample -> phải gắn nhãn sample, không tính là thật.
+    # Dữ liệu mẫu chỉ có sample -> không tính là thật, vẫn tách riêng số mẫu.
     record_event(db_session, "page_view", site_key="farm", metadata={"sample": True})
     db_session.commit()
     farm = client.get("/api/service-cms/services/farm/dashboard", headers=admin_headers)
     fdata = farm.json()["data"]
-    assert fdata["data_status"] == "sample"
+    assert fdata["data_status"] == "not_connected"
     assert fdata["totals"]["views"] == 0
+    assert fdata["totals"]["real_events"] == 0
     assert fdata["totals"]["sample_events"] == 1
+    assert fdata["totals"]["excluded_events"] == 1
 
 
 def test_affiliate_management_click_and_revenue_evidence(client, db_session, admin_headers):
@@ -406,7 +408,7 @@ def test_content_plan_14_days(client, db_session, admin_headers):
     assert plan.status_code == 200, plan.text
     data = plan.json()["data"]
     assert data["start_date"] == "2026-12-16"
-    assert len(data["items"]) == 12
+    assert len(data["items"]) == 14
     assert data["review_date"] == "2026-12-30"
     by_service = {}
     for item in data["items"]:
@@ -415,15 +417,18 @@ def test_content_plan_14_days(client, db_session, admin_headers):
         assert item["decision"] == "pending"
         assert item["status"] in ("draft", "planned")
         assert item["approval_status"] == "pending"
-        assert f"utm_source={item['service_key']}" in item["target_bds_url"]
-        assert "utm_medium=content_plan" in item["target_bds_url"]
-        assert f"utm_content={item['id']}" in item["target_bds_url"]
+        assert item["target_bds_url"] == "" or f"utm_content={item['id']}" in item["target_bds_url"]
+        assert set(item["metrics"]) == {"views", "clicks", "utility_uses", "affiliate_clicks"}
+        assert "leads" not in item["metrics"] and "orders" not in item["metrics"]
     assert len(by_service["bds"]) >= 4
-    assert len(by_service["varena"]) >= 2
-    assert len(by_service["iqkids"]) >= 2
-    assert len(by_service["farm"]) >= 2
-    assert data["summary"]["total"] == 12
-    assert data["summary"]["pending_approval"] == 12
+    assert len(by_service["varena"]) >= 1
+    assert len(by_service["iqkids"]) >= 1
+    assert len(by_service["farm"]) >= 1
+    assert data["summary"]["total"] == 14
+    assert data["summary"]["pending_approval"] == 14
+    assert data["total_days"] == 14
+    assert "Chưa nối dữ liệu" in data["decision_rule"]
+    assert any(item["service_key"] == "farm" and item["target_bds_url"] == "" for item in data["items"])
 
     unapproved = client.patch(
         "/api/service-cms/content-plan/items/cp-01",
@@ -439,10 +444,10 @@ def test_content_plan_14_days(client, db_session, admin_headers):
             "status": "published",
             "approval_status": "approved",
             "distribution_source": "SEO + Facebook Page BĐS",
-            "metrics": {"views": 10, "clicks": 2, "affiliate_clicks": 0, "leads": 1, "orders": 0},
-            "metrics_source": "real",
+            "metrics": {"views": 10, "clicks": 2, "utility_uses": 1, "affiliate_clicks": 0, "leads": 1, "orders": 0},
+            "metrics_source": "manual",
             "decision": "keep",
-            "decision_note": "Có lead thật",
+            "decision_note": "Nội dung được xem nhiều, giữ để làm tiếp",
         },
         headers=admin_headers,
     )
@@ -450,7 +455,8 @@ def test_content_plan_14_days(client, db_session, admin_headers):
     item = next(i for i in patched.json()["data"]["items"] if i["id"] == "cp-01")
     assert item["status"] == "published"
     assert item["approval_status"] == "approved"
-    assert item["metrics"]["leads"] == 1
+    assert item["metrics"]["views"] == 10
+    assert "leads" not in item["metrics"] and "orders" not in item["metrics"]
     assert item["decision"] == "keep"
 
     bad = client.patch(
@@ -501,12 +507,14 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
     by_service = {item["service_key"]: item for item in rdata["articles"]}
     assert set(by_service) == {"varena", "iqkids", "farm"}
     for item in rdata["articles"]:
-        assert 1 <= len(item["bds_links"]) <= 3
+        assert len(item["bds_links"]) <= 3
         assert item["internal_links"]
         assert item["approval_status"] == "pending"
         assert item["public_visible"] is False
         assert "noindex" in item["robots"]
         assert item["sitemap"] is False
+        if item["service_key"] == "farm":
+            assert item["bds_links"] == []
         for link in item["bds_links"]:
             assert "utm_source=" in link["href"] and "utm_medium=satellite" in link["href"]
             assert "utm_content=" in link["href"]
@@ -545,7 +553,9 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
     assert "iqkids.example.com/sitemap.xml" in client.get("/api/public/satellite/iqkids/robots.txt").text
 
     # Bản đã duyệt mới được render công khai với canonical/link theo miền cấu hình.
-    base = deepcopy(validated_articles()["articles"][0])
+    base = deepcopy(
+        next(a for a in validated_articles()["articles"] if a.get("bds_links"))
+    )
     assert validate_article(base) == []
     approved = deepcopy(base)
     approved["approval_status"] = "approved"
@@ -582,8 +592,8 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
     too_many = deepcopy(base)
     extra = dict(too_many["bds_links"][0])
     extra["href"] = extra["href"].replace("/nam-hoa-xuan", "/tien-ich/tinh-lai-vay") + "x"
-    too_many["bds_links"] = too_many["bds_links"] + [extra, deepcopy(extra)]
-    assert any("1 đến 3" in err for err in validate_article(too_many))
+    too_many["bds_links"] = too_many["bds_links"] + [extra, deepcopy(extra), deepcopy(extra)]
+    assert any("tối đa 3" in err for err in validate_article(too_many))
     thin = deepcopy(base)
     thin["body_html"] = "<article><p>Bài mỏng chỉ để chèn link.</p></article>"
     thin["internal_links"] = []
@@ -597,3 +607,103 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
         {"href": "https://shop.example.com/vot", "anchor": "vợt demo", "rel": "noopener"}
     ]
     assert any("sponsored" in err for err in validate_article(aff_article))
+
+
+def test_shared_cms_excludes_smoke_staging_and_lead_events(client, db_session, admin_headers):
+    # Sự kiện smoke/staging host, dữ liệu mẫu và liên hệ BĐS đều không được tính vào KPI chung.
+    for payload in (
+        {
+            "event_type": "page_view",
+            "site_key": "bds",
+            "page_path": "/nam-hoa-xuan",
+            "utm_source": "google",
+            "session_id": "sess-real",
+            "metadata": {"host": "112.213.87.124:3180"},
+        },
+        {
+            "event_type": "page_view",
+            "site_key": "bds",
+            "page_path": "/mau-staging",
+            "utm_source": "google",
+            "metadata": {"sample": True},
+        },
+        {
+            "event_type": "lead_submit",
+            "site_key": "bds",
+            "page_path": "/nam-hoa-xuan",
+            "metadata": {"name": "Khách", "phone": "0905000111"},
+        },
+        {
+            "event_type": "call_click",
+            "site_key": "bds",
+            "page_path": "/nam-hoa-xuan",
+            "metadata": {"cta_label": "Gọi điện"},
+        },
+        {
+            "event_type": "page_view",
+            "site_key": "bds",
+            "page_path": "/nam-hoa-xuan",
+            "utm_source": "google",
+            "session_id": "sess-real",
+        },
+    ):
+        _post_event(client, **payload)
+
+    dash = client.get("/api/service-cms/services/bds/dashboard", headers=admin_headers)
+    assert dash.status_code == 200, dash.text
+    data = dash.json()["data"]
+    assert data["totals"]["real_events"] == 1
+    assert data["totals"]["smoke_events"] == 1
+    assert data["totals"]["sample_events"] == 1
+    assert data["totals"]["excluded_events"] == 2
+    assert data["totals"]["views"] == 1
+    assert "leads" not in data["totals"]
+    assert "call_clicks" not in data["totals"]
+
+    report = client.get("/api/service-cms/reports?service_key=bds&group_by=channel", headers=admin_headers)
+    rdata = report.json()["data"]
+    assert rdata["available_channels"] == ["google"]
+    bad_channel = client.get(
+        "/api/service-cms/reports?service_key=bds&group_by=channel&channel=112.213.87.124:3180",
+        headers=admin_headers,
+    )
+    assert bad_channel.status_code == 400
+    assert rdata["totals"]["real_events"] == 1
+    assert rdata["totals"]["excluded_events"] == 2
+
+
+def test_service_order_public_url_and_audit_readable(client, db_session, admin_headers):
+    listed = client.get("/api/service-cms/services", headers=admin_headers).json()["data"]
+    assert [item["key"] for item in listed[:4]] == ["bds", "varena", "farm", "iqkids"]
+    updated = client.put(
+        "/api/service-cms/services/varena",
+        json={"public_url": "https://varena.example.com/", "notes": "Trang công khai thử"},
+        headers=admin_headers,
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["data"]["public_url"] == "https://varena.example.com"
+    bad = client.put(
+        "/api/service-cms/services/varena",
+        json={"public_url": "ftp://varena.example.com"},
+        headers=admin_headers,
+    )
+    assert bad.status_code == 400
+
+    logs = client.get(
+        "/api/audit-logs",
+        headers=admin_headers,
+        params={
+            "entity_type": "site_product",
+            "entity_id": updated.json()["data"]["id"],
+            "page": 1,
+            "limit": 20,
+        },
+    )
+    assert logs.status_code == 200, logs.text
+    items = logs.json()["data"]["items"]
+    item = next((row for row in items if "URL công khai" in row["summary"]), None)
+    assert item is not None, [row["summary"] for row in items]
+    assert "dịch vụ/sản phẩm vận hành" in item["summary"]
+    assert item["actor_label"]
+    assert item["created_at"].endswith("+07:00")
+    assert "." not in item["created_at"].split("+")[0]

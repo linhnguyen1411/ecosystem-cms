@@ -13,7 +13,7 @@ from ..deps import AuthContext, get_current_auth
 from ..models import SiteProduct, utcnow
 from ..responses import raise_error, success
 from ..services.audit import write_audit
-from ..services.common import new_id
+from ..services.common import new_id, saigon_now_iso
 from ..services.content_plan import (
     get_content_plan,
     plan_summary,
@@ -54,6 +54,7 @@ class ServiceConfigUpdate(BaseModel):
     hotline: str | None = Field(default=None, max_length=40)
     admin_url: str | None = Field(default=None, max_length=500)
     admin_enabled: StrictBool | None = None
+    public_url: str | None = Field(default=None, max_length=500)
     path: str | None = Field(default=None, max_length=200)
     features: dict | None = None
     notes: str | None = Field(default=None, max_length=500)
@@ -105,7 +106,7 @@ def service_update(
         updates["domain"] = normalize_domain(updates["domain"])
     config_fields = {
         field: updates[field]
-        for field in ("admin_url", "admin_enabled", "hotline", "path", "features", "notes", "brand")
+        for field in ("admin_url", "admin_enabled", "public_url", "hotline", "path", "features", "notes", "brand")
         if field in updates
     }
     now = utcnow()
@@ -137,6 +138,7 @@ def service_update(
                 "status": row.status,
                 "admin_url": merged_config.get("admin_url") or "",
                 "admin_enabled": bool(merged_config.get("admin_enabled")),
+                "public_url": merged_config.get("public_url") or "",
             },
         )
     else:
@@ -147,6 +149,7 @@ def service_update(
             "status": row.status,
             "admin_url": (row.config or {}).get("admin_url") if isinstance(row.config, dict) else "",
             "admin_enabled": bool((row.config or {}).get("admin_enabled")) if isinstance(row.config, dict) else False,
+            "public_url": (row.config or {}).get("public_url") if isinstance(row.config, dict) else "",
             "hotline": (row.config or {}).get("hotline") if isinstance(row.config, dict) else "",
             "config": row.config,
         }
@@ -170,6 +173,7 @@ def service_update(
                 "status": row.status,
                 "admin_url": row.config.get("admin_url") or "",
                 "admin_enabled": bool(row.config.get("admin_enabled")),
+                "public_url": row.config.get("public_url") or "",
                 "hotline": row.config.get("hotline") or "",
                 "config": row.config,
             },
@@ -252,7 +256,7 @@ def service_health_overview(
     services = [item for item in list_services(db) if item["key"] in SERVICE_KEYS]
     return success(
         {
-            "generated_at": utcnow().isoformat() + "Z",
+            "generated_at": saigon_now_iso(),
             "cms": cms_health(db),
             "services": [check_service_health(db, service, probe=probe) for service in services],
         }
@@ -276,36 +280,51 @@ def service_health_one(
 @router.get("/api/service-cms/satellite/articles")
 def satellite_articles_report(
     ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
 ):
     _require_admin(ctx)
     result = validated_articles()
+    service_map = {item["key"]: item for item in list_services(db)}
+    articles_payload = []
+    for a in result["articles"]:
+        service = service_map.get(a.get("service_key") or "") or {}
+        domain = str(service.get("domain") or "").strip().lower()
+        canonical_path = a.get("canonical_path") or ""
+        canonical_url = f"https://{domain}{canonical_path}" if domain and canonical_path.startswith("/") else canonical_path
+        articles_payload.append(
+            {
+                "service_key": a.get("service_key"),
+                "slug": a.get("slug"),
+                "title": a.get("title"),
+                "meta_title": a.get("meta_title"),
+                "meta_description": a.get("meta_description"),
+                "excerpt": a.get("excerpt") or "",
+                "body_html": a.get("body_html") or "",
+                "canonical_path": canonical_path,
+                "canonical_url": canonical_url,
+                "domain_configured": bool(domain),
+                "public_url": service.get("public_url") or "",
+                "author": a.get("author"),
+                "published_at": a.get("published_at"),
+                "updated_at": a.get("updated_at"),
+                "approval_status": a.get("approval_status") or "pending",
+                "approval_note": a.get("approval_note") or "",
+                "robots": a.get("robots"),
+                "sitemap": a.get("sitemap"),
+                "public_visible": str(a.get("approval_status") or "pending") == "approved",
+                "internal_links": a.get("internal_links") or [],
+                "bds_links": a.get("bds_links") or [],
+                "affiliate_links": a.get("affiliate_links") or [],
+                "sources": a.get("sources") or [],
+            }
+        )
     return success(
         {
             "report": result["report"],
             "errors": result["errors"],
             "total": len(result["report"]),
             "valid": sum(1 for item in result["report"] if item["valid"]),
-            "articles": [
-                {
-                    "service_key": a.get("service_key"),
-                    "slug": a.get("slug"),
-                    "title": a.get("title"),
-                    "canonical_path": a.get("canonical_path"),
-                    "author": a.get("author"),
-                    "published_at": a.get("published_at"),
-                    "updated_at": a.get("updated_at"),
-                    "approval_status": a.get("approval_status") or "pending",
-                    "approval_note": a.get("approval_note") or "",
-                    "robots": a.get("robots"),
-                    "sitemap": a.get("sitemap"),
-                    "public_visible": str(a.get("approval_status") or "pending") == "approved",
-                    "internal_links": a.get("internal_links") or [],
-                    "bds_links": a.get("bds_links") or [],
-                    "affiliate_links": a.get("affiliate_links") or [],
-                    "sources": a.get("sources") or [],
-                }
-                for a in result["articles"]
-            ],
+            "articles": articles_payload,
         }
     )
 
