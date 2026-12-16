@@ -804,3 +804,58 @@ Phạm vi: hoàn thiện CMS dịch vụ chạy local (dev `127.0.0.1:3101`, pro
 - Chưa kiểm tra health probe thực tế tới domain ngoài; health chỉ gọi khi bấm kiểm tra. Log đọc an toàn cần cấu hình `CMS_LOG_FILE` khi triển khai.
 - **Cần duyệt riêng trước khi triển khai/đổi miền**: deploy CMS lên VPS; tạo DNS/TLS/vhost; áp dụng redirect 301 (map 18 path + tên miền cũ); cập nhật canonical/sitemap/robots theo miền mới `nhadatnamdanang.vn`; backup production và diễn tập restore; cấu hình env/secret thật (không dùng giá trị local); nối sự kiện đo lường + admin URL cho từng dịch vụ; xuất bản nội dung/bài vệ tinh; bất kỳ thay đổi nào với production hoặc CinnamonGo (CinnamonGo phải giữ nguyên).
 - Server local vẫn đang chạy để người dùng smoke: dev API `127.0.0.1:3101`, production-like `127.0.0.1:3102`, Vite `127.0.0.1:5173`.
+
+## 14. Staging CMS bằng IP + đo lường thật BĐS + kho deal/affiliate vệ tinh + nội dung nháp (2026-12-16)
+
+Phạm vi đã làm trong đợt này: deploy CMS staging lên VPS bằng IP riêng (`http://112.213.87.124:3180`), không đổi DNS/TLS/nginx/canonical/sitemap/robots/redirect của BĐS production, không sửa database production, CinnamonGo không bị tác động. Tên miền BĐS đang chạy thật là **bdsnamdanang.vn** (`bdsdanang.site` đã 301 per-URL); không chuyển sang `nhadatnamdanang.vn` trong đợt này. CMS chạy tạm bằng IP, chưa có tên miền chính thức.
+
+### 14.1 Nhánh/commit và deploy staging
+
+- Nhánh: `feature/cms-staging-20261216` (đã push lên remote); commit đo lường `661149f`, kho deal `15d2d25`, nội dung nháp/duyệt `3c28743`.
+- VPS: `112.213.87.124`, thư mục `/var/www/ecosystem-cms`, systemd `ecosystem-cms-staging` lắng nghe `0.0.0.0:3180`; env server `/etc/ecosystem-cms/ecosystem-cms.env` (chmod 600, không nằm trong Git/không in ra báo cáo); log `/var/log/ecosystem-cms/app.log`; PostgreSQL staging `ecosystem_cms_staging` (alembic `0001_baseline`).
+- Deploy bằng tar loại trừ `.git/node_modules/__pycache__/._*`; sau khi giải nén đã xóa `._*`, `chown -R ecosystem-cms:ecosystem-cms`, restart service. Không sửa cấu hình nginx production.
+- Tài liệu vận hành/deploy vẫn dùng placeholder cho tên miền; tên miền thật chỉ cấu hình qua env/DB.
+
+### 14.2 Đo lường thật BĐS vào CMS
+
+- Endpoint public `/api/public/track-view` và `/api/public/events` (cùng `/api/public/leads/event`, tiện ích, `/a/{slug}`) ghi `AnalyticsEvent` kèm `site_key`, thiết bị, referrer, UTM, landing page, nội dung, property/affiliate; hash IP + loại bỏ PII; event mẫu (`meta.seeded`/`meta.sample`/`utm_source=dev-seed`) tách bucket sample, không cộng vào số thật.
+- Frontend CMS (trang BĐS/leadGen) gọi tracking endpoint; khi chạy trên staging IP thì ghi vào DB staging. Trang BĐS production `bdsnamdanang.vn` **chưa được sửa/trỏ** sang staging trong đợt này.
+- Dashboard/`api/service-cms/reports` tách `real_events`/`sample_events`, views, CTA clicks, call clicks, affiliate clicks, kênh traffic, top CTA, landing/content.
+- Smoke staging: trước smoke `affiliate_clicks=1, real_events=8`; sau khi bấm thử link deal smoke tăng `affiliate_clicks=2, real_events=9` (đây là event smoke staging, không phải traffic thật từ production).
+
+### 14.3 Kho deal Shopee + affiliate vệ tinh
+
+- `services/deal_vault.py` + `routers/deal_vault.py`: lưu trong `core.settings` key `deal_vault_v1` (deals/history/carts/assignments/meta.version), không cần migration; tự tạo/cập nhật `AffiliateLink` theo deal để dashboard đếm click.
+- Provider: Shopee Affiliate Open API (`SHOPEE_AFFILIATE_APP_ID`, `SHOPEE_AFFILIATE_SECRET`, endpoint `SHOPEE_AFFILIATE_ENDPOINT` mặc định GraphQL) có probe đọc an toàn; ACCESSTRADE (`ACCESSTRADE_API_KEY`, `ACCESSTRADE_PUBLISHER_ID`, `ACCESSTRADE_CAMPAIGN_APPROVED`, `ACCESSTRADE_FEED_URL`) chờ duyệt chiến dịch; nhập thủ công luôn dùng được.
+- Trạng thái staging: `shopee` = `waiting_credentials` thiếu `SHOPEE_AFFILIATE_APP_ID/SECRET`; `accesstrade` = `waiting_credentials` thiếu `ACCESSTRADE_API_KEY/PUBLISHER_ID`; probe Shopee báo `waiting_credentials`, không gọi ra ngoài; chưa tạo deal tự động nào.
+- Kho deal: chuẩn hóa item (bắt buộc product/shop/name/link/giá thật), dedupe theo hash service+source+product+shop, lịch sử thay đổi, tính điểm 0–100 kèm lý do, ẩn tự động khi tắt/link lỗi/hết hàng/hết ưu đãi/quá 168h, cảnh báo; bộ lọc danh mục/từ khóa/giảm giá/hoa hồng/giá/lượt bán/đánh giá/loại shop/còn hàng/sắp hết hạn/sắp xếp; hoa hồng ước tính chỉ khi dữ liệu thật đủ.
+- Giỏ/vị trí: mã vị trí `bds:trang-chinh`, `varena:ket-qua-cong-cu`, `iqkids:cuoi-bai`, `nongsan:trang-chinh` (và mẫu trong bài/sidebar/sticky-mobile); mỗi vị trí chỉ 1 lịch hoạt động trùng giờ (chống 409), bật/tắt, đổi giỏ theo khung giờ; giỏ không xóa khi còn gán.
+- Widget/API: `GET /api/public/deal-widget?placement=...` cache `max-age=60`, ETag + 304; `GET /go/deal/{id}` ghi `affiliate_click` rồi 302 sang link thật kèm tag `ec_service/ec_placement/ec_cart/ec_deal/ec_product/ec_page`; `GET /widgets/deal-widget.js` script nhẹ; card có `rel="sponsored nofollow noopener"`, `target="_blank"`, disclosure affiliate rõ ràng, empty state an toàn.
+- CMS UI mới: menu `Kho deal & vị trí` (`DealVaultPage`) gồm trạng thái provider/probe/sync, nhập thủ công, bộ lọc, danh sách deal/điểm/lý do/cảnh báo, quản lý giỏ + thứ tự + ghi chú + lịch, gán vị trí, xem trước trang vệ tinh mô phỏng + mã nhúng.
+- Smoke staging: API nhập 1 deal **SMOKE TEST** (nhãn rõ không phải deal thật, link `example.com`) → tạo giỏ/vị trí → widget 200 có item + disclosure, `If-None-Match` trả 304 → `/go/deal/...` trả 302 kèm tag, dashboard affiliate_clicks +1; sau smoke đã **tắt deal, xóa lịch gán và giỏ**, widget về empty state `no_active_cart`. Không có dữ liệu sản phẩm/giá/hoa hồng/link Shopee thật nào được bịa.
+
+### 14.4 Bài vệ tinh + kế hoạch 14 ngày dạng nháp
+
+- 3 bài vệ tinh (V-Arena, IQ Kids, Nông Sản Xanh) đánh dấu `approval_status: pending`, `approval_note` nháp chờ duyệt chính xác từng chữ, `robots: noindex,nofollow`, `sitemap: false`; public API/sitemap chỉ trả bài `approved` nên hiện công khai rỗng, chi tiết trả 404.
+- Mỗi bài có 1–2 link ngữ cảnh về BĐS (đường dẫn nội bộ thuộc danh sách trang BĐS cho phép, render ra URL đầy đủ theo miền BĐS cấu hình), UTM `utm_source=<service>&utm_medium=satellite&utm_campaign=<service>_14d&utm_content=<slug>`, anchor tự nhiên đa dạng, có đoạn ngữ cảnh; không footer/sidebar/sitewide, không link ẩn, không nhồi anchor 1 từ, thân bài đủ dài, kiểm tra trùng lặp shingle.
+- Kế hoạch 14 ngày (12 mục dịch vụ BĐS/V-Arena/IQ Kids/Nông Sản Xanh) mặc định trạng thái `draft`, `approval_status: pending`, `metrics_source: not_connected`; đích BĐS gắn UTM `utm_source=<service>&utm_medium=content_plan&utm_campaign=content_14d&utm_content=<id>`. API chặn đánh dấu `published` nếu chưa `approval_status=approved`.
+- UI `Kế hoạch 14 ngày` hiển thị badge duyệt và cho chọn trạng thái duyệt; `Bài vệ tinh` hiển thị badge nháp chờ duyệt/đã duyệt, robots/sitemap.
+
+### 14.5 Bằng chứng kiểm thử cuối
+
+- Backend: `pytest -q backend/tests` → **181 passed**, 1 warning (33.49s), gồm test mới cho kho deal, widget/ETag/click, đo lường BĐS, chặn nội dung chưa duyệt và UTM kế hoạch.
+- Frontend: `npm run build` thành công (Vite 6.4.6), có chunk `DealVaultPage`, `ContentPlanPage`, `SatelliteArticlesPage`; staging serve đúng các chunk mới (HTTP 200).
+- Staging smoke (IP `http://112.213.87.124:3180`): `/healthz`, `/readyz`, `/`, `/admin`, `/api/health` = 200; widget 4 vị trí đều empty state `no_active_cart`; RBAC các API admin không token = 401; satellite public `[]`; content plan 12 mục `draft/pending`; provider waiting_credentials; health CMS `online`, DB `ok`.
+- Tài nguyên VPS thật tại thời điểm smoke: disk `/` 4.3G trống (78% đã dùng; API ghi 4.27GB/21.8% trống), RAM tổng 1976MB, còn trống ~658–668MB (dùng 66.2%), 1 CPU, load average `0.13 / 0.10 / 0.09`.
+- Backup staging: `/root/backups/ecosystem-cms-staging/prechange-20261216-085656/` (state + system-config trước deploy), `prechange-20261216-0914-code.tgz` (code trước deploy mới); dump DB staging `/root/backups/ecosystem-cms-staging/staging-db-20261216-0916.dump` (89K, sha256 `5df78862eb95176993f8a05b684fc6bcf081dfef0e4674fca865b8c600cc1742`), đã copy ra ngoài VPS tại `/Users/linhnguyen21/workspace/backups/ecosystem-cms-staging/`; drill restore vào DB tạm `ecosystem_cms_staging_restore_check` khớp **44 bảng, 1 user**, sau đó đã xóa DB tạm.
+- Rollback nhanh: giải nén `prechange-20261216-0914-code.tgz` vào `/var/www/ecosystem-cms`, `chown -R ecosystem-cms:ecosystem-cms`, `systemctl restart ecosystem-cms-staging`; nếu cần khôi phục dữ liệu staging dùng dump trên. Không đụng production/nginx/DNS.
+- Backup local trước đó vẫn giữ: `/Users/linhnguyen21/workspace/backups/ecosystem-cms-local/cms-20261216-071312.dump` (88M) và drill local 43 bảng (mục 12.3).
+
+### 14.6 Báo cáo ba cột (thật đã nối / mẫu-demo / chưa nối-chờ quyền)
+
+| Thật đã nối (staging CMS bằng IP) | Mẫu-demo / nháp (không tính là thật) | Chưa nối / chờ quyền hoặc chờ duyệt |
+| --- | --- | --- |
+| CMS staging chạy systemd cổng 3180, health DB ok, RBAC admin 401/403, audit log; 4 dashboard dịch vụ; báo cáo kênh/nguồn; đo lường `/api/public/track-view`, `/api/public/events`, tiện ích, affiliate `/a/{slug}` ghi `AnalyticsEvent` tách real/sample; kho deal nhập thủ công, dedupe/lịch sử/ẩn tự động/lọc/điểm, giỏ + lịch vị trí chống trùng, widget API ETag/304 + JS + empty state, `/go/deal/{id}` 302 gắn tag và cộng affiliate_click; CMS UI mới cho kho deal, kế hoạch, bài vệ tinh; backup staging + dump + restore drill 44 bảng. | 3 bài vệ tinh đang là **nháp chờ duyệt** (`pending`, noindex, không public/sitemap); kế hoạch 14 ngày 12 mục **draft/pending**, metrics `not_connected`; 1 deal **SMOKE TEST** đã tắt và xóa giỏ/lịch gán sau smoke (vẫn còn bản ghi deal tắt trong kho staging, link auto `example.com`); 1 click smoke trong analytics staging (real_events 8→9, affiliate_clicks 1→2); event mẫu/seed tách riêng bucket sample; dữ liệu demo/local không trộn vào số thật. | Trang BĐS production `bdsnamdanang.vn` chưa được sửa/trỏ để gửi sự kiện về CMS staging; chưa deploy production, chưa đổi DNS/TLS/nginx/canonical/sitemap/robots/redirect; chưa có tên miền CMS chính thức; Shopee Affiliate Open API thiếu `SHOPEE_AFFILIATE_APP_ID/SECRET` (probe không gọi ngoài); ACCESSTRADE thiếu `ACCESSTRADE_API_KEY/PUBLISHER_ID` và chưa có chiến dịch được duyệt; chưa có sản phẩm/giá/hoa hồng/doanh số/đánh giá/link Shopee thật hay auto-sync; V-Arena/IQ Kids/Nông Sản Xanh chưa nối admin/đo lường thật; chưa xuất bản bài vệ tinh/nội dung thật (chờ duyệt chính xác từng chữ). |
+
+**Dừng tại đây chờ duyệt riêng** trước khi: xuất bản nội dung thật/bài vệ tinh, nối đo lường thật từ `bdsnamdanang.vn` sang CMS, nối admin/đo lường các dịch vụ vệ tinh khác, cấp credential Shopee/ACCESSTRADE, đổi DNS/domain/nginx production, sửa database production, hoặc mở CMS trên tên miền chính thức.
+
