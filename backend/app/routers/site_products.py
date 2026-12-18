@@ -19,7 +19,7 @@ from ..services.common import iso_or_none, new_id
 router = APIRouter()
 
 KEY_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
-ALLOWED_KINDS = {"flagship", "satellite", "internal"}
+ALLOWED_KINDS = {"brand", "flagship", "satellite", "internal"}
 ALLOWED_STATUSES = {"active", "inactive", "planned"}
 PUBLIC_CONFIG_KEYS = ("path", "features", "brand", "hotline", "theme")
 

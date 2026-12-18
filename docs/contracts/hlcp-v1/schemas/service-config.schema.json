@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://houseandlife.vn/docs/contracts/hlcp-v1/schemas/service-config.schema.json",
+  "title": "HLCP/1 service config and feature flags",
+  "description": "Config/feature flag an toàn để công khai cho vệ tinh; không chứa secret, token hay dữ liệu cá nhân.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "service_key",
+    "service_status",
+    "config_version",
+    "updated_at",
+    "feature_flags"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "hlcp/1"
+    },
+    "service_key": {
+      "$ref": "#/$defs/service_key"
+    },
+    "service_status": {
+      "enum": ["active", "paused", "disabled"]
+    },
+    "config_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "public_url": {
+      "type": ["string", "null"],
+      "format": "uri"
+    },
+    "admin_url": {
+      "type": ["string", "null"],
+      "format": "uri"
+    },
+    "brand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "owner": {
+          "type": "string",
+          "maxLength": 120
+        }
+      }
+    },
+    "feature_flags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "affiliate_placements": {
+          "type": "boolean"
+        }
+      }
+    },
+    "placements": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["placement_code", "enabled"],
+        "properties": {
+          "placement_code": {
+            "type": "string",
+            "pattern": "^(houseandlife|bds|varena|iqkids|nongsan|giaitri):[a-z0-9-]{2,40}$"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "service_key": {
+      "enum": ["houseandlife", "bds", "varena", "iqkids", "nongsan", "giaitri"]
+    }
+  }
+}

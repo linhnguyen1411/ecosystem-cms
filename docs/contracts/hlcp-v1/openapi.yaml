@@ -1,0 +1,559 @@
+openapi: 3.1.0
+info:
+  title: House & Life Communication Protocol v1 (hlcp/1)
+  version: 1.0.0
+  description: |
+    Đặc tả máy kiểm tra cho các endpoint chuẩn hlcp/1 giữa CMS chung House & Life và các trang vệ tinh.
+
+    - Endpoint do **vệ tinh** cung cấp: `GET /.well-known/house-life-service.json`, `GET /api/health`, `GET /api/cms/summary`.
+    - Endpoint do **CMS** cung cấp: `POST /api/v1/analytics/events`, `POST /api/v1/analytics/events/batch`,
+      `GET /api/v1/affiliate/placements/{placement_code}`, `GET /api/v1/config/{service_key}`.
+
+    JSON Schema trong `./schemas/*.schema.json` là nguồn sự thật về cấu trúc payload; tài liệu Markdown trong
+    `docs/contracts/hlcp-v1/` chỉ giải thích. Endpoint legacy (xem `event-ingestion-api.md`, `config-feature-flags.md`,
+    `affiliate-placements.md`) chạy song song như adapter và trả format cũ; chúng không thuộc đặc tả này.
+
+    Mọi lỗi của endpoint hlcp/1 dùng envelope trong `./schemas/error.schema.json`.
+servers:
+  - url: https://houseandlife.vn
+    description: CMS chung House & Life (endpoint ingestion, placement, config)
+  - url: https://{service_host}
+    description: Host của từng vệ tinh (endpoint manifest, health, summary)
+    variables:
+      service_host:
+        default: v-arena.houseandlife.vn
+        description: Ví dụ v-arena.houseandlife.vn, bdsnamdanang.vn, houseandlife.vn
+tags:
+  - name: satellite-discovery
+    description: Endpoint công khai do vệ tinh cung cấp
+  - name: analytics-ingestion
+    description: CMS Event Ingestion API
+  - name: guest-delivery
+    description: CMS cung cấp placement affiliate và config/feature flag cho vệ tinh
+components:
+  securitySchemes:
+    PublicSiteKey:
+      type: apiKey
+      in: header
+      name: X-HLCP-Public-Key
+      description: |
+        Public site key của dịch vụ (không phải bí mật, chỉ để định danh nguồn). Chỉ dùng cho event
+        `event_source=browser` và đọc placement/config. Luôn đi kèm allowlist `Origin` phía CMS.
+    ServiceKey:
+      type: apiKey
+      in: header
+      name: X-HLCP-Service-Key
+      description: Service key của vệ tinh gửi request (server-to-server).
+    ServiceTimestamp:
+      type: apiKey
+      in: header
+      name: X-HLCP-Timestamp
+      description: Thời điểm ký theo ISO-8601 UTC; lệch quá 300 giây bị từ chối.
+    ServiceNonce:
+      type: apiKey
+      in: header
+      name: X-HLCP-Nonce
+      description: Chuỗi ngẫu nhiên dùng một lần cho mỗi request (8–128 ký tự).
+    ServiceSignature:
+      type: apiKey
+      in: header
+      name: X-HLCP-Signature
+      description: |
+        HMAC-SHA256 dạng `v1=<hex>` trên chuỗi `{timestamp}.{method}.{path}.{sha256(body)}`,
+        với secret riêng của từng service_key. Secret chỉ đặt ở server, không nhúng frontend/repo/log.
+  responses:
+    BadRequest:
+      description: Payload sai cấu trúc hoặc thiếu trường bắt buộc
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: invalid_event
+              message: event_name is not registered
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a001
+              details:
+                - field: event_name
+                  value: unknown_event
+    Unauthorized:
+      description: Thiếu hoặc sai public site key / service key / chữ ký
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: unauthorized
+              message: invalid request signature
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a002
+              details: []
+    Forbidden:
+      description: Origin không nằm trong allowlist hoặc service key không khớp tài nguyên
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: origin_not_allowed
+              message: origin is not allowed for this site key
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a003
+              details: []
+    NotFound:
+      description: Không tìm thấy service, placement hoặc tài nguyên
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: not_found
+              message: placement not found
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a004
+              details: []
+    Conflict:
+      description: Trùng dữ liệu theo khóa idempotency
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: conflict_duplicate
+              message: event_id already exists with different payload
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a005
+              details: []
+    PayloadTooLarge:
+      description: Payload hoặc batch vượt giới hạn
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: payload_too_large
+              message: batch exceeds 50 events
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a006
+              details: []
+    UnprocessableEntity:
+      description: Payload đúng cú pháp JSON nhưng vi phạm schema nghiệp vụ
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: invalid_event
+              message: event payload failed schema validation
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a007
+              details:
+                - field: event_id
+                  reason: must be a UUID v4
+    TooManyRequests:
+      description: Vượt rate limit
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: rate_limited
+              message: too many requests
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a008
+              details: []
+    InternalError:
+      description: Lỗi không mong đợi phía server
+      headers:
+        X-Request-Id:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: './schemas/error.schema.json' }
+          example:
+            error:
+              code: internal_error
+              message: unexpected server error
+              request_id: 3b0f7d0e-2f6c-4a57-9a2b-71f3c3f1a009
+              details: []
+  schemas:
+    EventAck:
+      type: object
+      additionalProperties: false
+      required: [protocol, event_id, status, received_at]
+      properties:
+        protocol:
+          const: hlcp/1
+        event_id:
+          type: string
+          format: uuid
+        status:
+          enum: [accepted, duplicate]
+          description: duplicate khi event_id đã tồn tại và payload trùng khớp; retry an toàn.
+        received_at:
+          type: string
+          format: date-time
+          description: Thời gian CMS nhận event (mốc thời gian chính trên dashboard).
+    BatchResultItem:
+      type: object
+      additionalProperties: false
+      required: [event_id, status]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        status:
+          enum: [accepted, duplicate, rejected]
+        error_code:
+          type: [string, null]
+          pattern: '^[a-z][a-z0-9_]{1,63}$'
+    BatchAck:
+      type: object
+      additionalProperties: false
+      required: [protocol, results, accepted, duplicate, rejected]
+      properties:
+        protocol:
+          const: hlcp/1
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchResultItem'
+        accepted:
+          type: integer
+          minimum: 0
+        duplicate:
+          type: integer
+          minimum: 0
+        rejected:
+          type: integer
+          minimum: 0
+paths:
+  /.well-known/house-life-service.json:
+    get:
+      tags: [satellite-discovery]
+      operationId: getServiceManifest
+      summary: Manifest của vệ tinh
+      description: |
+        Mỗi vệ tinh công bố manifest tại đường dẫn cố định này. Trả về payload trực tiếp
+        (không bọc `data`). Không chứa secret hay dữ liệu cá nhân.
+      security: []
+      responses:
+        '200':
+          description: Manifest hợp lệ
+          content:
+            application/json:
+              schema: { $ref: './schemas/service-manifest.schema.json' }
+              example:
+                protocol: hlcp/1
+                service_key: varena
+                display_name: V-Arena
+                environment: production
+                version: 1.0.0
+                public_url: https://v-arena.houseandlife.vn
+                admin_url: https://v-arena.houseandlife.vn/super-admin
+                health_url: https://v-arena.houseandlife.vn/api/health
+                summary_url: https://v-arena.houseandlife.vn/api/cms/summary
+                capabilities: [analytics, affiliate_placements, content]
+                analytics_events: [page_view, cta_click, signup]
+                affiliate_placements: [varena:trang-chinh, varena:ket-qua-cong-cu]
+                data_state: partial
+        '500':
+          description: Lỗi phía vệ tinh
+          content:
+            application/json:
+              schema: { $ref: './schemas/error.schema.json' }
+  /api/health:
+    get:
+      tags: [satellite-discovery]
+      operationId: getHealth
+      summary: Health của vệ tinh
+      description: |
+        Endpoint công khai, không chứa secret hay dữ liệu cá nhân. CMS probe định kỳ và
+        dùng response này để đánh dấu `ok` / `degraded` / `down`.
+      security: []
+      responses:
+        '200':
+          description: Trạng thái dịch vụ (kể cả degraded/down vẫn trả 200 với status tương ứng)
+          content:
+            application/json:
+              schema: { $ref: './schemas/health.schema.json' }
+              example:
+                protocol: hlcp/1
+                service_key: varena
+                status: ok
+                version: 1.0.0
+                checked_at: '2026-12-17T20:54:00+07:00'
+                dependencies:
+                  database: ok
+                  cms: degraded
+        '503':
+          description: Dịch vụ không phản hồi được (down); body vẫn theo schema health nếu có
+          content:
+            application/json:
+              schema: { $ref: './schemas/health.schema.json' }
+        '500':
+          description: Lỗi phía vệ tinh
+          content:
+            application/json:
+              schema: { $ref: './schemas/error.schema.json' }
+  /api/cms/summary:
+    get:
+      tags: [satellite-discovery]
+      operationId: getSummary
+      summary: Summary số liệu nghiệp vụ của vệ tinh cho CMS
+      description: |
+        Nguồn số chuẩn cho đăng ký, câu lạc bộ, trận đấu, đơn hàng, thành viên. CMS chỉ đọc
+        endpoint này theo hợp đồng, không chọc thẳng database nghiệp vụ của vệ tinh.
+        Yêu cầu chữ ký service-to-service; trả payload trực tiếp theo schema summary.
+      security:
+        - ServiceKey: []
+          ServiceTimestamp: []
+          ServiceNonce: []
+          ServiceSignature: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+          description: Ngày bắt đầu (bao gồm), theo timezone của response.
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+          description: Ngày kết thúc (bao gồm); phải >= from và khoảng tối đa 366 ngày.
+      responses:
+        '200':
+          description: Summary theo khoảng thời gian
+          content:
+            application/json:
+              schema: { $ref: './schemas/summary.schema.json' }
+              example:
+                protocol: hlcp/1
+                service_key: varena
+                period_from: '2026-12-01'
+                period_to: '2026-12-17'
+                timezone: Asia/Ho_Chi_Minh
+                data_state: partial
+                updated_at: '2026-12-17T20:54:00+07:00'
+                metrics:
+                  visits: 120
+                  page_views: 430
+                  signups: 18
+                  active_users: 64
+                  conversions: 12
+                  affiliate_clicks: 7
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/analytics/events:
+    post:
+      tags: [analytics-ingestion]
+      operationId: ingestEvent
+      summary: Gửi một analytics event
+      description: |
+        Nhận một event theo envelope chuẩn. Browser SDK dùng public site key; server vệ tinh dùng
+        service key + HMAC. `event_id` là khóa chống trùng; gửi lại cùng `event_id` + cùng payload
+        trả `status=duplicate` (202), khác payload trả 409 `conflict_duplicate`.
+      security:
+        - PublicSiteKey: []
+        - ServiceKey: []
+          ServiceTimestamp: []
+          ServiceNonce: []
+          ServiceSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './schemas/analytics-event.schema.json' }
+            examples:
+              bdsListingView:
+                summary: BĐS listing_view từ browser
+                externalValue: ./examples/bds-listing-view.json
+      responses:
+        '202':
+          description: Event được nhận (hoặc đã tồn tại với cùng payload)
+          headers:
+            X-Request-Id:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventAck' }
+              example:
+                protocol: hlcp/1
+                event_id: 2f1c9a4e-7b2d-4c3e-9f10-5a6b7c8d9e01
+                status: accepted
+                received_at: '2026-12-17T13:54:01Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/analytics/events/batch:
+    post:
+      tags: [analytics-ingestion]
+      operationId: ingestEventBatch
+      summary: Gửi batch analytics event
+      description: |
+        Tối đa 50 event mỗi request. Kết quả trả theo từng `event_id`; event lỗi schema bị
+        `rejected` với `error_code` nhưng không làm hỏng các event hợp lệ khác trong batch.
+        Toàn bộ batch sai protocol/cấu trúc trả lỗi envelope chuẩn.
+      security:
+        - PublicSiteKey: []
+        - ServiceKey: []
+          ServiceTimestamp: []
+          ServiceNonce: []
+          ServiceSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './schemas/analytics-event-batch.schema.json' }
+      responses:
+        '202':
+          description: Kết quả xử lý từng event
+          headers:
+            X-Request-Id:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchAck' }
+              example:
+                protocol: hlcp/1
+                results:
+                  - event_id: 2f1c9a4e-7b2d-4c3e-9f10-5a6b7c8d9e01
+                    status: accepted
+                  - event_id: 2f1c9a4e-7b2d-4c3e-9f10-5a6b7c8d9e02
+                    status: duplicate
+                  - event_id: 2f1c9a4e-7b2d-4c3e-9f10-5a6b7c8d9e03
+                    status: rejected
+                    error_code: unregistered_event
+                accepted: 1
+                duplicate: 1
+                rejected: 1
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/affiliate/placements/{placement_code}:
+    get:
+      tags: [guest-delivery]
+      operationId: getAffiliatePlacement
+      summary: Lấy giỏ affiliate đang hoạt động cho placement code
+      description: |
+        Vệ tinh gọi theo `placement_code` dạng `<service_key>:<placement_name>`. CMS quyết định giỏ,
+        sản phẩm, thứ tự và lịch bật/tắt. Khi CMS offline, placement tắt hoặc giỏ rỗng, vệ tinh ẩn
+        khối placement và không làm sập trang.
+      security:
+        - PublicSiteKey: []
+        - ServiceKey: []
+          ServiceTimestamp: []
+          ServiceNonce: []
+          ServiceSignature: []
+      parameters:
+        - name: placement_code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^(houseandlife|bds|varena|iqkids|nongsan|giaitri):[a-z0-9-]{2,40}$'
+        - name: page
+          in: query
+          required: false
+          schema: { type: string, maxLength: 500 }
+          description: Đường dẫn trang đang hiển thị (dùng cho phân tích, không bắt buộc).
+      responses:
+        '200':
+          description: Payload placement (rỗng nếu chưa gán giỏ hoặc feature tắt)
+          content:
+            application/json:
+              schema: { $ref: './schemas/affiliate-placement.schema.json' }
+              example:
+                protocol: hlcp/1
+                placement_code: varena:trang-chinh
+                service_key: varena
+                cart_id: null
+                data_state: empty
+                items: []
+                disclosure: 'Một số liên kết là liên kết tiếp thị; chúng tôi có thể nhận hoa hồng.'
+                updated_at: '2026-12-17T13:54:00Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/config/{service_key}:
+    get:
+      tags: [guest-delivery]
+      operationId: getServiceConfig
+      summary: Lấy config và feature flag của dịch vụ
+      description: |
+        Payload an toàn để công khai cho vệ tinh: trạng thái dịch vụ, URL, feature flag, placement
+        bật/tắt, version và updated_at. Không chứa secret, token hay dữ liệu cá nhân. Khi CMS offline,
+        vệ tinh dùng bản cache gần nhất rồi fallback an toàn (placement tắt, dịch vụ vẫn chạy).
+      security:
+        - PublicSiteKey: []
+        - ServiceKey: []
+          ServiceTimestamp: []
+          ServiceNonce: []
+          ServiceSignature: []
+      parameters:
+        - name: service_key
+          in: path
+          required: true
+          schema:
+            enum: [houseandlife, bds, varena, iqkids, nongsan, giaitri]
+      responses:
+        '200':
+          description: Config hiện tại của dịch vụ
+          content:
+            application/json:
+              schema: { $ref: './schemas/service-config.schema.json' }
+              example:
+                protocol: hlcp/1
+                service_key: varena
+                service_status: active
+                config_version: 3
+                updated_at: '2026-12-17T13:54:00Z'
+                public_url: https://v-arena.houseandlife.vn
+                admin_url: https://v-arena.houseandlife.vn/super-admin
+                brand:
+                  name: V-Arena
+                  owner: House & Life
+                feature_flags:
+                  affiliate_placements: true
+                placements:
+                  - placement_code: varena:trang-chinh
+                    enabled: true
+                  - placement_code: varena:ket-qua-cong-cu
+                    enabled: true
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }

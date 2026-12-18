@@ -13,6 +13,8 @@ import {
   getServiceHealthOne,
   getServiceOverview,
   type CmsHealth,
+  type HlcpReconciliation,
+  type HlcpSummarySnapshot,
   type ServiceConfig,
   type ServiceDashboard,
   type ServiceHealth,
@@ -179,6 +181,122 @@ function HealthPanel({
       )}
       {health.uptime_note && <p className="text-[11px] text-slate-500">{health.uptime_note}</p>}
       {health.note && <p className="text-[11px] text-slate-500">{health.note}</p>}
+    </div>
+  );
+}
+
+const SUMMARY_METRIC_LABELS: Record<string, string> = {
+  visits: 'Phiên truy cập',
+  page_views: 'Lượt xem trang',
+  signups: 'Đăng ký mới',
+  active_users: 'Người dùng hoạt động',
+  conversions: 'Chuyển đổi chính',
+  affiliate_clicks: 'Click affiliate',
+  leads_submitted: 'Lead hợp lệ',
+  clubs_created: 'Câu lạc bộ tạo mới',
+  matches_recorded: 'Trận ghi nhận',
+  tournaments_created: 'Giải đấu tạo mới',
+  parent_signups: 'Phụ huynh đăng ký',
+  orders_submitted: 'Đơn hàng gửi',
+  order_value_vnd: 'Giá trị đơn (VND)',
+  games_started: 'Lượt bắt đầu game',
+  games_completed: 'Lượt hoàn thành game',
+};
+
+function summaryStatusMeta(status?: string | null): { label: string; className: string } {
+  if (status === 'ok') return { label: 'Đã cập nhật', className: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' };
+  if (status === 'stale') return { label: 'Bản gần nhất (stale)', className: 'border-amber-500/40 bg-amber-500/10 text-amber-300' };
+  if (status === 'invalid') return { label: 'Payload không hợp lệ', className: 'border-rose-500/40 bg-rose-500/10 text-rose-300' };
+  if (status === 'unreachable') return { label: 'Không gọi được', className: 'border-rose-500/40 bg-rose-500/10 text-rose-300' };
+  if (status === 'not_configured') return { label: 'Chưa cấu hình HMAC', className: 'border-slate-700 bg-slate-900/70 text-slate-400' };
+  return { label: 'Chưa có URL summary', className: 'border-slate-700 bg-slate-900/70 text-slate-400' };
+}
+
+function SatelliteSummaryPanel({
+  summary,
+  reconciliation,
+}: {
+  summary?: HlcpSummarySnapshot;
+  reconciliation?: HlcpReconciliation;
+}) {
+  if (!summary) return null;
+  const metrics = summary.metrics || {};
+  const metricEntries = Object.entries(metrics);
+  if (metricEntries.length === 0 && ['not_configured', 'not_connected'].includes(summary.status)) {
+    return null;
+  }
+  const meta = summaryStatusMeta(summary.status);
+  const rows = reconciliation?.rows || [];
+  return (
+    <div className="min-w-0 space-y-2 rounded-2xl border border-slate-800 bg-slate-900/40 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold text-white">Summary vệ tinh · nguồn: GET /api/cms/summary</h3>
+          <p className="mt-0.5 break-all text-[11px] text-slate-400">
+            {summary.endpoint ? summary.endpoint : 'Chưa có endpoint'} · kỳ {summary.period_from || summary.requested_period_from || '—'} →{' '}
+            {summary.period_to || summary.requested_period_to || '—'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.className}`}>
+            {meta.label}
+          </span>
+          {summary.data_state && (
+            <span className="inline-flex items-center rounded-full border border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
+              data_state: {summary.data_state}
+            </span>
+          )}
+        </div>
+      </div>
+      <p className="break-words text-[11px] text-slate-400">{summary.note}</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+        <span>Cập nhật từ vệ tinh: {formatTime(summary.fetched_at || summary.last_good_at)}</span>
+        <span>Lần gọi gần nhất: {formatTime(summary.last_attempt_at)}</span>
+        {summary.stale && <span className="text-amber-300">Đang giữ bản gần nhất (stale)</span>}
+        {summary.cached && <span>Lấy từ cache CMS</span>}
+        {summary.error && summary.status !== 'ok' && <span className="text-rose-300">Lỗi: {summary.error}</span>}
+      </div>
+      {metricEntries.length > 0 && (
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
+          {metricEntries.map(([key, value]) => (
+            <div key={key} className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/50 px-2.5 py-2">
+              <p className="text-[10px] text-slate-500">{SUMMARY_METRIC_LABELS[key] || key}</p>
+              <p className="text-sm font-bold text-white">{value === null || value === undefined ? 'Chưa đo' : num(value)}</p>
+              <p className="truncate text-[10px] text-slate-600">{key}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold text-slate-300">Đối chiếu CMS events ↔ Summary vệ tinh</p>
+          {reconciliation?.has_discrepancy && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-200">
+              Hai nguồn đang lệch nhau; hiển thị cả hai kèm nhãn nguồn, không tự chọn một bên.
+            </p>
+          )}
+          <div className="space-y-1">
+            {rows.map(row => (
+              <div
+                key={row.metric}
+                className="grid grid-cols-2 items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/40 px-2 py-1.5 text-[11px] sm:grid-cols-4"
+              >
+                <span className="font-semibold text-slate-200">{SUMMARY_METRIC_LABELS[row.metric] || row.metric}</span>
+                <span className="text-slate-400">
+                  CMS events: <span className="text-slate-200">{num(row.cms_events.value)}</span>
+                </span>
+                <span className="text-slate-400">
+                  Summary vệ tinh: <span className="text-slate-200">{num(row.satellite_summary.value)}</span>
+                </span>
+                <span className={row.match ? 'text-emerald-300' : 'text-amber-300'}>
+                  {row.match ? 'Khớp' : `Lệch ${row.delta > 0 ? '+' : ''}${row.delta}`}
+                </span>
+              </div>
+            ))}
+          </div>
+          {reconciliation?.method_note && <p className="text-[11px] text-slate-500">{reconciliation.method_note}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -385,7 +503,7 @@ export default function ServiceCmsPage({ onNotify, onSelectTab, serviceKey }: Pr
                   <HealthBadge status={card.health?.status} />
                 </span>
               </div>
-              {card.data_status === 'real' ? (
+              {card.data_status === 'real' || card.data_status === 'partial' ? (
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg border border-slate-800 bg-slate-950/50 px-2 py-1.5">
                     <p className="text-[10px] text-slate-500">Lượt xem thật</p>
@@ -411,7 +529,7 @@ export default function ServiceCmsPage({ onNotify, onSelectTab, serviceKey }: Pr
                   onClick={() => onSelectTab(`service-${card.key}`)}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-rose-500/60 hover:text-white"
                 >
-                  {card.data_status === 'real' ? 'Xem dashboard' : 'Chi tiết & kết nối'}
+                  {card.data_status === 'real' || card.data_status === 'partial' ? 'Xem dashboard' : 'Chi tiết & kết nối'}
                 </button>
                 <AdminNavButton service={card} />
               </div>
@@ -471,7 +589,7 @@ export default function ServiceCmsPage({ onNotify, onSelectTab, serviceKey }: Pr
   }
 
   const service = dashboard.service;
-  const isConnected = dashboard.data_status === 'real';
+  const isConnected = dashboard.data_status === 'real' || dashboard.data_status === 'partial';
   const totals = dashboard.totals;
   const health = dashboard.health;
   const adminReady = Boolean(service.admin_url && service.admin_enabled);
@@ -634,6 +752,11 @@ export default function ServiceCmsPage({ onNotify, onSelectTab, serviceKey }: Pr
             Không tính vào KPI: {num(totals.smoke_events)} sự kiện kiểm thử/smoke và {num(totals.sample_events)} sự kiện mẫu.
             Chi tiết theo kênh, nguồn, nội dung, link affiliate xem tại Báo cáo dịch vụ.
           </p>
+          <p className="rounded-xl border border-slate-800 bg-slate-900/30 px-3 py-2 text-[11px] text-slate-400">
+            Các KPI phía trên lấy từ CMS events (nguồn chuẩn cho lượt xem/click/CTA/affiliate).
+            Đăng ký, câu lạc bộ, trận đấu, đơn hàng lấy từ Summary vệ tinh ở khối dưới.
+          </p>
+          <SatelliteSummaryPanel summary={dashboard.hlcp?.summary} reconciliation={dashboard.reconciliation} />
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"

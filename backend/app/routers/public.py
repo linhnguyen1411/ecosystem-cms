@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Company, LeadEvent, Property, User, utcnow
 from ..responses import raise_error, success
+from ..rate_limit import client_ip as resolve_client_ip
 from ..services.analytics import build_event_fields, normalize_event_type, record_event
 from ..services.auth_service import public_slug_for, resolve_agent_tier
 from ..services.common import iso_or_none, new_id, slugify_agent_profile, slugify_value
@@ -33,10 +34,10 @@ def _public_properties(db: Session) -> list[Property]:
 
 
 def _client_ip(request: Request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or None
-    return request.client.host if request.client else None
+    ip = resolve_client_ip(request)
+    if not ip or ip == "unknown":
+        return None
+    return ip
 
 
 def _request_event_fields(request: Request, body: dict | None, base: dict | None = None) -> dict:

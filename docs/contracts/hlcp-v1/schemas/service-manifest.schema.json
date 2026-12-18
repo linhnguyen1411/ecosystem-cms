@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://houseandlife.vn/docs/contracts/hlcp-v1/schemas/service-manifest.schema.json",
+  "title": "HLCP/1 service manifest",
+  "description": "Manifest công bố tại GET /.well-known/house-life-service.json của mỗi dịch vụ. Không được khai data_state=real khi dữ liệu còn demo/mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "service_key",
+    "display_name",
+    "environment",
+    "version",
+    "public_url",
+    "health_url",
+    "capabilities",
+    "analytics_events",
+    "affiliate_placements",
+    "data_state"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "hlcp/1"
+    },
+    "service_key": {
+      "$ref": "#/$defs/service_key"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "environment": {
+      "enum": ["production", "staging", "development"]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Phiên bản triển khai của dịch vụ (semver)."
+    },
+    "public_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "admin_url": {
+      "type": ["string", "null"],
+      "format": "uri"
+    },
+    "health_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "summary_url": {
+      "type": ["string", "null"],
+      "format": "uri"
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": ["analytics", "summary", "affiliate_placements", "content", "config"]
+      }
+    },
+    "analytics_events": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{1,63}$"
+      }
+    },
+    "affiliate_placements": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(houseandlife|bds|varena|iqkids|nongsan|giaitri):[a-z0-9-]{2,40}$"
+      }
+    },
+    "data_state": {
+      "enum": ["real", "partial", "demo", "not_connected"]
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "service_key": {
+      "enum": ["houseandlife", "bds", "varena", "iqkids", "nongsan", "giaitri"]
+    }
+  }
+}

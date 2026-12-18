@@ -17,18 +17,22 @@ import type { NavItemConfig } from './navigationTypes';
 import type { AuthUser } from '../../types';
 
 export const SERVICE_SUBMENU: NavItemConfig[] = [
+  { id: 'service-houseandlife', label: 'House & Life', icon: Layers, path: '/admin/services/houseandlife' },
   { id: 'service-bds', label: 'BĐS', icon: Building2, path: '/admin/services/bds' },
   { id: 'service-varena', label: 'V-Arena', icon: Activity, path: '/admin/services/varena' },
-  { id: 'service-farm', label: 'Nông Sản Xanh', icon: Package, path: '/admin/services/farm' },
   { id: 'service-iqkids', label: 'IQ Kids', icon: Sparkles, path: '/admin/services/iqkids' },
+  { id: 'service-nongsan', label: 'Nông Sản Xanh', icon: Package, path: '/admin/services/nongsan' },
+  { id: 'service-giaitri', label: 'Giải trí', icon: Tags, path: '/admin/services/giaitri' },
 ];
 
 export const SHARED_CMS_TABS = [
   'dashboard',
+  'service-houseandlife',
   'service-bds',
   'service-varena',
-  'service-farm',
   'service-iqkids',
+  'service-nongsan',
+  'service-giaitri',
   'service-reports',
   'content-plan',
   'satellite-articles',

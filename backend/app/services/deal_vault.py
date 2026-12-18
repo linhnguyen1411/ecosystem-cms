@@ -34,15 +34,9 @@ CACHE_TTL_SECONDS = 60
 EXPIRING_SOON_HOURS = 72
 HISTORY_LIMIT = 80
 
-SERVICE_PREFIX = {
-    "bds": "bds",
-    "varena": "varena",
-    "iqkids": "iqkids",
-    "farm": "nongsan",
-    "houseandlife": "houseandlife",
-}
+SERVICE_PREFIX = {key: key for key in SERVICE_KEYS}
 HOUSE_AND_LIFE_SERVICE_KEY = "houseandlife"
-DEAL_SERVICE_KEYS = tuple(SERVICE_KEYS) + (HOUSE_AND_LIFE_SERVICE_KEY,)
+DEAL_SERVICE_KEYS = tuple(SERVICE_KEYS)
 
 PLACEMENT_TEMPLATES = (
     ("trang-chinh", "Trang chính", "main"),
@@ -67,11 +61,17 @@ SERVICE_CATEGORIES = {
         "Túi cầu lông",
         "Phụ kiện cầu lông",
     ),
-    "farm": (
+    "nongsan": (
         "Đồ bếp",
         "Bảo quản thực phẩm",
         "Cân nhà bếp",
         "Hộp đựng thực phẩm",
+    ),
+    "giaitri": (
+        "Board game",
+        "Đồ chơi gia đình",
+        "Sách hoạt động",
+        "Thiết bị giải trí",
     ),
     "iqkids": (
         "Sách",
@@ -1437,7 +1437,9 @@ def click_deal(
         "placement": placement_code or "",
         "cart_id": cart_id or "",
         "destination": raw.get("source") or "affiliate",
-        "landing_page": (query_params or {}).get("landing_page") or "",
+        "landing_page": (
+            (query_params or {}).get("landing_page") or (query_params or {}).get("page") or ""
+        ),
     }
     body = {
         "event_type": "affiliate_click",
@@ -1448,6 +1450,8 @@ def click_deal(
         value = (query_params or {}).get(key)
         if value:
             body[key] = value
+    if not body.get("page_path") and (query_params or {}).get("page"):
+        body["page_path"] = query_params["page"]
     fields = build_event_fields(
         body,
         user_agent=user_agent,
@@ -1705,10 +1709,12 @@ def sync_provider(
 
 
 def _client_ip(request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or None
-    return request.client.host if request.client else None
+    from ..rate_limit import client_ip as resolve_client_ip
+
+    ip = resolve_client_ip(request)
+    if not ip or ip == "unknown":
+        return None
+    return ip
 
 
 def request_client_ip(request) -> str | None:

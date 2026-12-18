@@ -9,6 +9,7 @@ from ..deps import AuthContext, get_current_auth
 from ..responses import raise_error, success
 from ..models import AffiliateLink, AffiliateProduct, AnalyticsEvent, utcnow
 from ..services.affiliate_meta import get_all_link_meta, revenue_summary
+from ..rate_limit import client_ip as resolve_client_ip
 from ..services.analytics import build_event_fields, event_provenance, record_event
 from ..services.common import iso_or_none
 from ..services.reports import build_alerts, build_effectiveness, build_overview
@@ -17,10 +18,10 @@ router = APIRouter()
 
 
 def _client_ip(request: Request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or None
-    return request.client.host if request.client else None
+    ip = resolve_client_ip(request)
+    if not ip or ip == "unknown":
+        return None
+    return ip
 
 
 def _event_kwargs(request: Request, body: dict, base: dict | None = None) -> dict:

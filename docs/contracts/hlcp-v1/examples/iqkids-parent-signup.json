@@ -1,0 +1,38 @@
+{
+  "protocol": "hlcp/1",
+  "event_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c05",
+  "service_key": "iqkids",
+  "environment": "production",
+  "event_name": "signup",
+  "event_source": "server",
+  "occurred_at": "2026-12-17T21:20:00+07:00",
+  "anonymous_id": "anon-iqkids-example-0001",
+  "session_id": "sess-iqkids-example-0001",
+  "page": {
+    "host": "iqkids.houseandlife.vn",
+    "path": "/phu-huynh/dang-ky",
+    "title": "Đăng ký phụ huynh",
+    "referrer_host": "houseandlife.vn"
+  },
+  "object": {
+    "type": "account",
+    "id": "account-example-0001"
+  },
+  "attribution": {
+    "source": "houseandlife",
+    "medium": "referral",
+    "campaign": null,
+    "content": null,
+    "term": null
+  },
+  "device": {
+    "class": "mobile",
+    "browser_family": "safari",
+    "os_family": "ios"
+  },
+  "metadata": {
+    "audience": "parent",
+    "age_band": "6-8",
+    "signup_channel": "web_form"
+  }
+}

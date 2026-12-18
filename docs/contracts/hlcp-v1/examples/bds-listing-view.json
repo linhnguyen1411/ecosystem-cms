@@ -1,0 +1,37 @@
+{
+  "protocol": "hlcp/1",
+  "event_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01",
+  "service_key": "bds",
+  "environment": "production",
+  "event_name": "listing_view",
+  "event_source": "browser",
+  "occurred_at": "2026-12-17T20:54:00+07:00",
+  "anonymous_id": "anon-bds-example-0001",
+  "session_id": "sess-bds-example-0001",
+  "page": {
+    "host": "bdsnamdanang.vn",
+    "path": "/nha-pho-hoa-xuan-vi-du",
+    "title": "Nhà phố Hòa Xuân",
+    "referrer_host": "facebook.com"
+  },
+  "object": {
+    "type": "listing",
+    "id": "listing-example-0001"
+  },
+  "attribution": {
+    "source": "facebook",
+    "medium": "social",
+    "campaign": "sun-group-example",
+    "content": "post-example-01",
+    "term": null
+  },
+  "device": {
+    "class": "mobile",
+    "browser_family": "chrome",
+    "os_family": "android"
+  },
+  "metadata": {
+    "price_vnd": 4900000000,
+    "property_type": "nha_pho"
+  }
+}

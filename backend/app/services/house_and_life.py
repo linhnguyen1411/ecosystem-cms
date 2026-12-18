@@ -50,42 +50,59 @@ DEAL_PLACEMENT = "houseandlife:trang-chinh"
 MAIN_SLOGAN = "More than living."
 POSITIONING = "Kiến tạo giá trị sống, từ ngôi nhà đến cuộc sống mỗi ngày."
 HERO_DESCRIPTION = (
-    "House & Life giúp bạn tìm nhà đất Nam Đà Nẵng, tính chi phí mua nhà "
-    "và dùng các tiện ích quanh đời sống gia đình."
+    "Kiến tạo giá trị sống, từ ngôi nhà đến cuộc sống mỗi ngày. "
+    "House giúp gia đình bạn chọn nhà đất Nam Đà Nẵng với thông tin rõ ràng; "
+    "Life đồng hành sau ngày về nhà mới — học tập, thể thao, bữa ăn và những phút thư giãn."
 )
-HOUSE_SLOGAN = "Vững tâm an cư, kiến tạo tương lai."
+SEO_TITLE_SUFFIX = "Nhà đất Nam Đà Nẵng & tiện ích gia đình"
+SEO_DESCRIPTION = (
+    "House & Life giúp gia đình chọn nhà đất Nam Đà Nẵng (trọng tâm Nam Hòa Xuân) "
+    "với giá và pháp lý kiểm chứng, cùng tiện ích gia đình cho học tập, thể thao, "
+    "bữa ăn và thư giãn."
+)
+HOUSE_SLOGAN = "Vững tâm an cư, kiến tạo tương lai"
+PRICE_ARTICLE_PATH = "/tin-tuc/gia-dat-nam-hoa-xuan-ngan-sach-3-5-4-ty"
+DEFAULT_HOTLINE = "0947 92 43 43"
+DEFAULT_HOTLINE_TEL = "+84947924343"
+DEFAULT_ZALO_URL = "https://zalo.me/0947924343"
 
 UTILITY_KEYS = ("loan", "transfer-tax", "price-per-m2")
 UTILITY_TITLES = {
-    "loan": "Tính lãi vay mua nhà",
+    "loan": "Tính tiền trả hằng tháng",
     "transfer-tax": "Tính thuế phí sang tên",
     "price-per-m2": "Tính giá mỗi m²",
+}
+UTILITY_DESCRIPTIONS = {
+    "loan": "Ước tính khoản trả hằng tháng khi vay mua nhà theo dư nợ giảm dần.",
+    "transfer-tax": "Ước tính lệ phí trước bạ và thuế thu nhập cá nhân khi mua nhà đất.",
+    "price-per-m2": "Ước tính giá mỗi m² từ giá bán và diện tích.",
+}
+UTILITY_NOTES = {
+    "loan": "Kết quả tham khảo, lãi suất thực tế tùy ngân hàng.",
+    "transfer-tax": "Ước tính theo quy định hiện hành, chi phí thật tùy hồ sơ.",
+    "price-per-m2": "Kết quả tham khảo theo giá và diện tích bạn nhập.",
 }
 
 JOURNEY_STAGES = (
     {
         "key": "chuan-bi",
-        "title": "Chuẩn bị mua nhà",
-        "summary": "Nắm ngân sách, khoản vay, pháp lý và các chi phí trước khi chọn nhà.",
-        "bullets": ("Ước tính khoản trả hằng tháng", "Thuế phí sang tên", "Checklist pháp lý"),
+        "title": "Tính tiền trước khi mua",
+        "summary": "Vay bao nhiêu, mỗi tháng trả bao nhiêu, thuế phí sang tên hết bao nhiêu.",
     },
     {
         "key": "chon-khu-vuc",
-        "title": "Chọn khu vực",
-        "summary": "Tìm hiểu Nam Hòa Xuân, trường học, sân thể thao, chợ và tiện ích quanh nhà.",
-        "bullets": ("Dữ liệu giá đất theo tuyến", "Tiện ích khu dân cư", "Nhịp sống và giao thông"),
+        "title": "Chọn khu để ở",
+        "summary": "Nam Hòa Xuân có gì: trường học, chợ, sân thể thao, đường đi làm.",
     },
     {
         "key": "chuyen-vao-nha-moi",
-        "title": "Chuyển vào nhà mới",
-        "summary": "Chuẩn bị đồ gia dụng, sửa chữa, phong thủy và lịch chuyển nhà.",
-        "bullets": ("Đồ nhà ở thiết yếu", "Chi phí sinh hoạt", "Sắp xếp ngày chuyển"),
+        "title": "Dọn vào nhà mới",
+        "summary": "Đồ cần mua trước, ngày chuyển nhà, việc cần làm tuần đầu.",
     },
     {
         "key": "song-cung-gia-dinh",
         "title": "Sống cùng gia đình",
-        "summary": "Học tập cho trẻ, thể thao, thực phẩm và chi phí sinh hoạt mỗi ngày.",
-        "bullets": ("Học và chơi cho trẻ", "Thể thao gia đình", "Bữa ăn theo mùa"),
+        "summary": "Con học, bố mẹ vận động, bữa cơm ngon, cuối tuần thư giãn.",
     },
 )
 
@@ -93,33 +110,29 @@ LIFE_SERVICES = (
     {
         "key": "varena",
         "name": "V-Arena",
-        "default_status": "Đang chuẩn bị",
-        "description": "Quản lý câu lạc bộ, chia tiền sân, chọn vợt và cộng đồng cầu lông.",
-        "topics": ("Quản lý câu lạc bộ", "Chia tiền sân", "Chọn vợt", "Cộng đồng cầu lông"),
+        "default_status": "Sắp ra mắt",
+        "description": "Quản lý câu lạc bộ cầu lông, chia tiền sân, ghi trận đấu.",
         "icon": "arena",
     },
     {
         "key": "iqkids",
         "name": "IQ Kids",
-        "default_status": "Đang chuẩn bị",
-        "description": "Trò chơi và bài học miễn phí cho trẻ; gợi ý sách và đồ học tập cho phụ huynh.",
-        "topics": ("Học và chơi cho trẻ", "Sách cho trẻ", "Đồ học tập"),
+        "default_status": "Sắp ra mắt",
+        "description": "Bài học và trò chơi giúp trẻ vừa học vừa chơi.",
         "icon": "kids",
     },
     {
-        "key": "farm",
+        "key": "nongsan",
         "name": "Nông Sản Xanh",
-        "default_status": "Đang chuẩn bị",
-        "description": "Thực phẩm theo mùa và bữa ăn gia đình.",
-        "topics": ("Thực phẩm theo mùa", "Bữa ăn gia đình", "Mẹo bảo quản"),
+        "default_status": "Sắp ra mắt",
+        "description": "Rau củ theo mùa từ nông trại đến bữa cơm nhà.",
         "icon": "farm",
     },
     {
-        "key": "game",
+        "key": "giaitri",
         "name": "Giải trí",
-        "default_status": "Sắp mở",
-        "description": "Sàn game HTML thuần giải trí cho người dùng phổ thông, chơi ngay trên trình duyệt.",
-        "topics": ("Game HTML chơi trên trình duyệt", "Tách riêng khỏi IQ Kids", "Không phải game học tập"),
+        "default_status": "Sắp ra mắt",
+        "description": "Game nhẹ chơi ngay trên điện thoại, không cần cài đặt.",
         "icon": "game",
     },
 )
@@ -246,15 +259,16 @@ def _utility_record(row: dict, title: str) -> dict:
                 "value": _format_assumption_value(key, value),
             }
         )
+    key = row["key"]
     return {
-        "key": row["key"],
+        "key": key,
         "title": title,
         "name": row.get("name") or title,
-        "description": row.get("description") or "",
+        "description": UTILITY_DESCRIPTIONS.get(key) or row.get("description") or "",
         "formula_version": row.get("formula_version") or "",
         "updated_label": _vn_date(row.get("updated_at")),
         "assumptions": assumptions,
-        "note": str(
+        "note": UTILITY_NOTES.get(key) or str(
             assumptions_raw.get("note")
             or "Kết quả chỉ để tham khảo, không phải cam kết lãi suất hay chi phí thực tế."
         ),
@@ -361,28 +375,30 @@ def _services_config() -> list[dict]:
     for spec in LIFE_SERVICES:
         key = spec["key"]
         url = str(urls.get(key) or "").strip()
-        if key == "game":
+        if key == "giaitri":
             has_games = games["status"] == "ready" and bool(games["games"])
-            status_label = "Chơi ngay" if has_games else "Sắp mở"
+            is_open = bool(url) or has_games
+            status_label = "Chơi ngay" if is_open else spec["default_status"]
             href = url or (f"{LANDING_PATH}#game-floor" if has_games else "")
-            cta = "Chơi ngay" if has_games else "Đăng ký nhận tin"
+            cta = "Chơi ngay" if is_open else ""
         else:
-            status_label = "Đang mở" if url else spec["default_status"]
+            is_open = bool(url)
+            status_label = "Đang hoạt động" if is_open else spec["default_status"]
             href = url
-            cta = "Khám phá" if url else "Đăng ký quan tâm"
+            cta = "Khám phá" if is_open else ""
         result.append(
             {
                 "key": key,
                 "name": spec["name"],
                 "description": spec["description"],
-                "topics": list(spec["topics"]),
+                "topics": [],
                 "icon": spec["icon"],
                 "status_label": status_label,
                 "href": href,
                 "external": bool(href.startswith(("http://", "https://"))),
                 "cta": cta,
-                "is_open": status_label in ("Đang mở", "Chơi ngay"),
-                "games": games["games"] if key == "game" else [],
+                "is_open": is_open,
+                "games": games["games"] if key == "giaitri" else [],
             }
         )
     return result
@@ -391,7 +407,7 @@ def _services_config() -> list[dict]:
 def _stage_for_article(article: dict) -> str:
     service_key = str(article.get("service_key") or "")
     slug = str(article.get("slug") or "")
-    if "chuyen-nha" in slug or "chuyen-vao" in slug or service_key == "farm":
+    if "chuyen-nha" in slug or "chuyen-vao" in slug or service_key == "nongsan":
         return "chuyen-vao-nha-moi"
     if service_key in ("iqkids", "varena"):
         return "song-cung-gia-dinh"
@@ -408,9 +424,10 @@ def articles_config() -> list[dict]:
     service_names = {item["key"]: item["name"] for item in LIFE_SERVICES}
     items = []
     for article in articles:
-        service_key = str(article.get("service_key") or "")
         status = str(article.get("approval_status") or "pending").strip().lower()
-        approved = status == "approved"
+        if status != "approved":
+            continue
+        service_key = str(article.get("service_key") or "")
         stage_key = _stage_for_article(article)
         items.append(
             {
@@ -423,8 +440,6 @@ def articles_config() -> list[dict]:
                     (row["title"] for row in JOURNEY_STAGES if row["key"] == stage_key),
                     "Sống cùng gia đình",
                 ),
-                "status_label": "Đã duyệt" if approved else "Bản nháp — chờ duyệt",
-                "pending": not approved,
                 "published_at": str(article.get("updated_at") or article.get("published_at") or ""),
             }
         )
@@ -492,11 +507,8 @@ def public_config(db: Session, *, origin: str = "", path: str = LANDING_PATH) ->
             "preview": preview,
         },
         "seo": {
-            "title": f"{brand} — {MAIN_SLOGAN} | Kiến tạo giá trị sống",
-            "description": (
-                f"{brand} — {POSITIONING} Tìm nhà đất Nam Đà Nẵng, tính chi phí mua nhà "
-                "và dùng tiện ích quanh đời sống gia đình."
-            ),
+            "title": f"{brand} — {MAIN_SLOGAN} | {SEO_TITLE_SUFFIX}",
+            "description": SEO_DESCRIPTION,
             "canonical": canonical,
             "robots": "noindex,nofollow" if preview else "index,follow",
             "og_image": og_image,
@@ -506,6 +518,11 @@ def public_config(db: Session, *, origin: str = "", path: str = LANDING_PATH) ->
                     "@type": "Organization",
                     "name": brand,
                     "url": site_origin or canonical,
+                    "logo": (
+                        f"{site_origin}{LANDING_PATH}/assets/favicon-192.png"
+                        if site_origin
+                        else f"{LANDING_PATH}/assets/favicon-192.png"
+                    ),
                     "slogan": MAIN_SLOGAN,
                     "description": POSITIONING,
                     **(
@@ -527,384 +544,41 @@ def public_config(db: Session, *, origin: str = "", path: str = LANDING_PATH) ->
     }
 
 
-def _assumption_items(utility: dict) -> str:
-    rows = "".join(
-        f"<li><span>{html.escape(item['label'])}:</span> {html.escape(item['value'])}</li>"
-        for item in utility.get("assumptions") or []
-    )
-    return rows or "<li><span>Đang cập nhật giả định.</span></li>"
-
-
-def _utility_form(utility: dict) -> str:
-    key = utility["key"]
-    defaults = utility.get("defaults") or {}
-    if key == "loan":
-        fields = f"""
-        <label for="loan-amount">Số tiền vay (tỷ đồng)</label>
-        <input id="loan-amount" name="loan_amount" type="number" inputmode="decimal" min="0.1" step="0.1" value="1" required>
-        <label for="loan-rate">Lãi suất năm (%)</label>
-        <input id="loan-rate" name="annual_interest_rate" type="number" inputmode="decimal" min="0" step="0.1" value="{html.escape(str(defaults.get('annual_interest_rate', 8.5)))}" required>
-        <label for="loan-term">Thời hạn vay (tháng)</label>
-        <input id="loan-term" name="term_months" type="number" inputmode="numeric" min="1" max="600" step="1" value="{html.escape(str(defaults.get('term_months', 240)))}" required>
-        """
-        button = "Tính khoản trả hằng tháng"
-    elif key == "transfer-tax":
-        fields = """
-        <label for="tax-price">Giá chuyển nhượng (tỷ đồng)</label>
-        <input id="tax-price" name="price" type="number" inputmode="decimal" min="0.1" step="0.1" value="3" required>
-        """
-        button = "Tính thuế phí sang tên"
-    else:
-        fields = """
-        <label for="ppm-price">Giá bán (tỷ đồng)</label>
-        <input id="ppm-price" name="price" type="number" inputmode="decimal" min="0.1" step="0.1" value="3" required>
-        <label for="ppm-area">Diện tích (m²)</label>
-        <input id="ppm-area" name="area_m2" type="number" inputmode="decimal" min="1" step="1" value="100" required>
-        """
-        button = "Tính giá mỗi m²"
-    return f"""
-    <form class="tool-form" data-tool="{html.escape(key)}" novalidate>
-      <div class="field-grid">{fields}</div>
-      <button type="submit" class="btn btn-dark">{html.escape(button)}</button>
-      <p class="form-msg" data-result-for="{html.escape(key)}" role="status" aria-live="polite"></p>
-    </form>
-    """
-
-
-def _render_services(services: list[dict]) -> str:
-    cards = []
-    for item in services:
-        topics = "".join(f"<li>{html.escape(topic)}</li>" for topic in item["topics"])
-        games_html = ""
-        if item["key"] == "game":
-            if item["games"]:
-                game_cards = "".join(
-                    f"""
-                    <div class="game-card">
-                      <div>
-                        <strong>{html.escape(game['name'])}</strong>
-                        <p>{html.escape(game['description'])}</p>
-                        <span class="meta">{html.escape(game['age_label'])} · Game HTML giải trí</span>
-                      </div>
-                      <button type="button" class="btn btn-primary" data-play-game="{html.escape(game['frame_url'])}" data-game-slug="{html.escape(game['slug'])}" data-game-name="{html.escape(game['name'])}">Chơi ngay</button>
-                    </div>
-                    """
-                    for game in item["games"]
-                )
-                games_html = f'<div class="game-list" id="game-floor">{game_cards}</div>'
-            else:
-                games_html = """
-                <div class="game-empty" id="game-floor">
-                  <strong>Sàn game đang chuẩn bị</strong>
-                  <p>Danh mục game giải trí đang được kiểm tra nội dung, bản quyền, độ tuổi và hiệu năng mobile trước khi mở. Chưa có game nào được phát hành.</p>
-                </div>
-                """
-        if item["href"]:
-            if item["external"]:
-                cta = f'<a class="btn btn-outline" href="{html.escape(item["href"])}" target="_blank" rel="noopener">{html.escape(item["cta"])}</a>'
-            elif item["key"] == "game" and item["games"]:
-                cta = '<a class="btn btn-outline" href="#game-floor">Xem sàn game</a>'
-            else:
-                cta = f'<a class="btn btn-outline" href="{html.escape(item["href"])}">{html.escape(item["cta"])}</a>'
-        else:
-            cta = (
-                f'<a class="btn btn-outline" href="#dang-ky-life" data-service-select="{html.escape(item["key"])}">'
-                f'{html.escape(item["cta"])}</a>'
-            )
-        cards.append(
-            f"""
-            <article class="service-card service-{html.escape(item['icon'])}" id="dich-vu-{html.escape(item['key'])}">
-              <div class="service-head">
-                <div>
-                  <h3>{html.escape(item['name'])}</h3>
-                  <span class="status-badge {'status-open' if item['is_open'] else 'status-planned'}">{html.escape(item['status_label'])}</span>
-                </div>
-              </div>
-              <p>{html.escape(item['description'])}</p>
-              <ul class="mini-list">{topics}</ul>
-              {games_html}
-              <div class="card-actions">{cta}</div>
-            </article>
-            """
-        )
-    return "\n".join(cards)
-
-
-def _render_utilities(utilities: list[dict], links: dict) -> str:
-    cards = []
-    for utility in utilities:
-        cards.append(
-            f"""
-            <article class="tool-card" id="tien-ich-{html.escape(utility['key'])}">
-              <h3>{html.escape(utility['title'])}</h3>
-              <p class="tool-desc">{html.escape(utility['description'])}</p>
-              {_utility_form(utility)}
-              <details class="assumptions">
-                <summary>Giả định &amp; ngày cập nhật</summary>
-                <ul>{_assumption_items(utility)}</ul>
-                <p class="meta">Cập nhật giả định: {html.escape(utility['updated_label'])} · Phiên bản công thức {html.escape(utility['formula_version'])}</p>
-                <p class="meta">{html.escape(utility['note'])}</p>
-              </details>
-              <div class="tool-next" data-next-for="{html.escape(utility['key'])}" hidden>
-                <p class="meta">Bước tiếp theo</p>
-                <div class="card-actions">
-                  <a class="btn btn-outline" href="{html.escape(links['utility'])}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="utility_result">Xem nhà đất Nam Đà Nẵng</a>
-                  <a class="btn btn-ghost" href="#nhu-cau-house">Để lại nhu cầu mua nhà</a>
-                  <a class="btn btn-ghost" href="#bai-viet">Đọc bài hướng dẫn</a>
-                </div>
-              </div>
-            </article>
-            """
-        )
-    cards.append(
-        f"""
-        <article class="tool-card tool-price" id="tien-ich-gia-dat">
-          <h3>Xem giá đất Nam Hòa Xuân</h3>
-          <p class="tool-desc">Tra cứu giá đất theo tuyến đường và dữ liệu tin đăng do bdsnamdanang.vn cung cấp. Landing không sao chép dữ liệu giá; bạn xem trực tiếp tại trang nguồn.</p>
-          <div class="price-link">
-            <a class="btn btn-dark" href="{html.escape(links['price_data'])}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="utility_price_data">Mở dữ liệu giá đất Nam Hòa Xuân</a>
-          </div>
-          <p class="meta">Nguồn dữ liệu: bdsnamdanang.vn. Ngày cập nhật và phạm vi dữ liệu hiển thị theo trang nguồn.</p>
-        </article>
-        """
-    )
-    return "\n".join(cards)
-
-
-def _render_articles(articles: list[dict]) -> str:
-    columns = []
-    for stage in JOURNEY_STAGES:
-        items = [item for item in articles if item["stage_key"] == stage["key"]]
-        if items:
-            cards = []
-            for item in items:
-                badge = (
-                    '<span class="status-badge status-pending">Bản nháp — chờ duyệt (staging)</span>'
-                    if item["pending"]
-                    else '<span class="status-badge status-open">Đã duyệt</span>'
-                )
-                cards.append(
-                    f"""
-                    <article class="article-card">
-                      {badge}
-                      <h4>{html.escape(item['title'])}</h4>
-                      <p>{html.escape(item['excerpt'])}</p>
-                      <span class="meta">{html.escape(item['service_name'])} · {html.escape(item['status_label'])}</span>
-                    </article>
-                    """
-                )
-            content = "".join(cards)
-        else:
-            content = '<p class="empty-note">Chưa có bài trong chặng này.</p>'
-        columns.append(
-            f"""
-            <div class="article-column">
-              <h3>{html.escape(stage['title'])}</h3>
-              {content}
-            </div>
-            """
-        )
-    note = (
-        '<p class="meta">Bài vệ tinh chỉ dẫn về House khi thật sự liên quan; hiện các bài đang ở trạng thái nháp chờ duyệt nên chưa xuất bản và chưa có liên kết công khai.</p>'
-        if any(item["pending"] for item in articles)
-        else '<p class="meta">Chỉ hiển thị bài đã duyệt. Liên kết về House chỉ xuất hiện khi thật sự liên quan và có gắn UTM đo lường.</p>'
-    )
-    return "\n".join(columns) + note
-
-
-def _render_deals(deals: dict, preview: bool) -> str:
-    payload = deals.get("payload") or {}
-    items = payload.get("items") or []
-    if not deals.get("show_block"):
-        return ""
-    if not items:
-        note = "Chưa có deal đồ nhà ở thật nào được kết nối từ Shopee Affiliate/ACCESSTRADE. Khối này sẽ tự hiển thị khi kho deal có sản phẩm thật còn hạn và được gán vào vị trí trong CMS."
-        if preview:
-            note = "Bản staging: khối deal đang ở trạng thái trống an toàn — chưa có deal thật, chưa bịa sản phẩm, giá hay hoa hồng."
-        return f"""
-        <section class="section" id="deal-do-nha-moi" aria-labelledby="deal-title">
-          <div class="container">
-            <div class="section-head">
-              <p class="eyebrow">Đồ nhà mới</p>
-              <h2 id="deal-title">Deal đồ nhà ở được chọn lọc</h2>
-              <p>Chỉ hiển thị deal thật, còn hạn và liên quan nhà ở khi đã nối nguồn affiliate. Liên kết affiliate được ghi rõ.</p>
-            </div>
-            <div id="hol-deals" class="deal-empty" data-placement="{html.escape(deals['placement'])}">
-              <p>{html.escape(note)}</p>
-            </div>
-            <p class="meta">{html.escape(deals.get('disclosure') or '')}</p>
-          </div>
-        </section>
-        """
-    cards = []
-    for item in items:
-        price = item.get("current_price")
-        original = item.get("original_price")
-        price_label = f"{int(price):,.0f}đ".replace(",", ".") if price is not None else "—"
-        old_label = (
-            f'<s>{int(original):,.0f}đ</s>'.replace(",", ".")
-            if original and price is not None and original > price
-            else ""
-        )
-        promo = item.get("promo_expires_at")
-        meta_parts = []
-        if item.get("shop_name"):
-            meta_parts.append(html.escape(str(item["shop_name"])))
-        if item.get("sync_time") or item.get("updated_at"):
-            meta_parts.append("Cập nhật: " + _vn_date(item.get("sync_time") or item.get("updated_at")))
-        if promo:
-            meta_parts.append("Ưu đãi đến: " + _vn_date(promo))
-        meta = " · ".join(meta_parts)
-        image = item.get("image") or ""
-        image_html = (
-            f'<img src="{html.escape(image)}" alt="{html.escape(item.get("name") or "")}" loading="lazy" width="72" height="72">'
-            if image
-            else ""
-        )
-        cards.append(
-            f"""
-            <a class="deal-card" href="{html.escape(item.get('click_url') or '#')}" target="_blank" rel="{html.escape(item.get('rel') or 'sponsored nofollow noopener')}">
-              {image_html}
-              <span class="deal-body">
-                <strong>{html.escape(item.get('name') or '')}</strong>
-                <span class="deal-price">{price_label} {old_label}</span>
-                <span class="meta">{meta}</span>
-                <span class="affiliate-note">{html.escape(item.get('affiliate_disclosure') or 'Có thể nhận hoa hồng (affiliate)')}</span>
-              </span>
-            </a>
-            """
-        )
-    return f"""
-    <section class="section" id="deal-do-nha-moi" aria-labelledby="deal-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Đồ nhà mới</p>
-          <h2 id="deal-title">Deal đồ nhà ở được chọn lọc</h2>
-          <p>Chỉ hiển thị deal thật, còn hạn và liên quan nhà ở. Bấm vào deal để chuyển qua trang nguồn có ghi nhận click affiliate.</p>
-        </div>
-        <div id="hol-deals" class="deal-grid" data-placement="{html.escape(deals['placement'])}">{''.join(cards)}</div>
-        <p class="meta">{html.escape(deals.get('disclosure') or '')}</p>
-      </div>
-    </section>
-    """
-
-
 def render_landing_html(db: Session, *, origin: str = "", path: str = LANDING_PATH) -> str:
     config = public_config(db, origin=origin, path=path)
     template = TEMPLATE_PATH.read_text(encoding="utf-8")
-    services = config["services"]
-    utilities = config["utilities"]
-    articles = config["articles"]
-    links = config["house"]["links"]
-    hotline = config["hotline"]
-    contact_html = ""
-    if hotline:
-        contact_html = (
-            f'<a class="btn btn-ghost" href="tel:{html.escape(config["hotline_tel"])}" '
-            f'data-hol-event="call_click">Gọi {html.escape(hotline)}</a>'
-            f'<a class="btn btn-ghost" href="{html.escape(config["zalo_url"])}" target="_blank" rel="noopener" '
-            f'data-hol-event="zalo_click">Zalo</a>'
-        )
-    header_contact = ""
-    if hotline:
-        header_contact = (
-            f'<a class="header-hotline" href="tel:{html.escape(config["hotline_tel"])}" '
-            f'data-hol-event="call_click">{html.escape(hotline)}</a>'
-        )
-    journey_cards = "".join(
-        f"""
-        <article class="journey-card">
-          <span class="journey-step">{index}</span>
-          <h3>{html.escape(stage['title'])}</h3>
-          <p>{html.escape(stage['summary'])}</p>
-          <ul class="mini-list">{''.join(f'<li>{html.escape(item)}</li>' for item in stage['bullets'])}</ul>
-        </article>
-        """
-        for index, stage in enumerate(JOURNEY_STAGES, start=1)
-    )
-    life_links = []
-    for item in services:
-        if item["href"] and item["external"]:
-            life_links.append(
-                f'<li><a href="{html.escape(item["href"])}" target="_blank" rel="noopener">{html.escape(item["name"])}</a></li>'
-            )
-        elif item["key"] == "game":
-            life_links.append(f'<li><a href="#game-floor">{html.escape(item["name"])} / game HTML</a></li>')
-        else:
-            life_links.append(f'<li><a href="#dich-vu-{html.escape(item["key"])}">{html.escape(item["name"])}</a></li>')
+    house_url = (config["house"]["site_url"] or "https://bdsnamdanang.vn").rstrip("/")
+    price_article_url = f"{house_url}{PRICE_ARTICLE_PATH}"
+    hotline = config.get("hotline") or DEFAULT_HOTLINE
+    hotline_tel = config.get("hotline_tel") or DEFAULT_HOTLINE_TEL
+    zalo = config.get("zalo_url") or DEFAULT_ZALO_URL
     config_json = json.dumps(
         {
             "siteKey": LANDING_SITE_KEY,
-            "placement": DEAL_PLACEMENT,
-            "isPreview": config["is_preview"],
-            "houseUrl": links["utility"],
-            "forms": {"houseTestMode": config["forms"]["house_test_mode"]},
-            "services": [{"key": item["key"], "name": item["name"]} for item in services],
-            "dealApi": f"/api/public/deal-widget?placement={urllib.parse.quote(DEAL_PLACEMENT)}",
-            "dealInitial": config["deals"]["payload"],
-            "showDealBlock": config["deals"]["show_block"],
+            "houseUrl": house_url,
+            "priceArticleUrl": price_article_url,
             "eventApi": "/api/public/events",
-            "houseLeadApi": "/api/public/house-and-life/house-lead",
-            "lifeRegistrationApi": "/api/public/house-and-life/life-registration",
             "utilityApi": "/api/public/utilities",
+            "hotline": hotline,
+            "hotlineTel": hotline_tel,
+            "zaloUrl": zalo,
         },
         ensure_ascii=False,
     ).replace("</", "<\\/")
     json_ld = json.dumps(config["seo"]["json_ld"], ensure_ascii=False).replace("</", "<\\/")
     replacements = {
         "BRAND": html.escape(config["brand"]),
-        "MAIN_SLOGAN": html.escape(MAIN_SLOGAN),
-        "POSITIONING": html.escape(POSITIONING),
-        "HERO_DESCRIPTION": html.escape(HERO_DESCRIPTION),
-        "HOUSE_SLOGAN": html.escape(HOUSE_SLOGAN),
         "TITLE": html.escape(config["seo"]["title"]),
         "META_DESCRIPTION": html.escape(config["seo"]["description"]),
         "CANONICAL": html.escape(config["seo"]["canonical"]),
         "ROBOTS": html.escape(config["seo"]["robots"]),
         "OG_IMAGE": html.escape(config["seo"]["og_image"]),
         "JSON_LD": json_ld,
-        "HOUSE_HEADER_URL": html.escape(links["header"]),
-        "HOUSE_HERO_URL": html.escape(links["hero"]),
-        "HOUSE_DOOR_URL": html.escape(links["door"]),
-        "HOUSE_FOOTER_URL": html.escape(links["footer"]),
-        "HOUSE_UTILITY_URL": html.escape(links["utility"]),
-        "PRICE_DATA_URL": html.escape(links["price_data"]),
-        "HEADER_CONTACT": header_contact,
-        "CONTACT_BUTTONS": contact_html,
-        "JOURNEY_CARDS": journey_cards,
-        "UTILITY_CARDS": _render_utilities(utilities, links),
-        "SERVICE_CARDS": _render_services(services),
-        "ARTICLE_COLUMNS": _render_articles(articles),
-        "DEAL_SECTION": _render_deals(config["deals"], config["is_preview"]),
-        "LIFE_FOOTER_LINKS": "".join(life_links),
-        "AREA_OPTIONS": "".join(
-            f'<option value="{html.escape(item)}">{html.escape(item)}</option>' for item in HOUSE_AREAS
-        ),
-        "BUDGET_OPTIONS": "".join(
-            f'<option value="{html.escape(item)}">{html.escape(item)}</option>' for item in HOUSE_BUDGETS
-        ),
-        "TYPE_OPTIONS": "".join(
-            f'<option value="{html.escape(item)}">{html.escape(item)}</option>' for item in HOUSE_PROPERTY_TYPES
-        ),
-        "LIFE_SERVICE_OPTIONS": "".join(
-            f'<option value="{html.escape(item["key"])}">{html.escape(item["name"])}</option>' for item in services
-        ),
-        "HOUSE_FORM_BADGE": (
-            '<span class="test-badge">Form test — chưa nối CRM BĐS</span>'
-            if config["forms"]["house_test_mode"] or config["forms"]["preview"]
-            else ""
-        ),
-        "LIFE_FORM_BADGE": (
-            '<span class="test-badge">Bản ghi test staging</span>' if config["is_preview"] else ""
-        ),
-        "PREVIEW_NOTE": (
-            '<p class="preview-bar">Đây là bản staging/dựng thử. Số liệu đo lường từ máy chủ staging được tách khỏi số thật.</p>'
-            if config["is_preview"]
-            else ""
-        ),
-        "HOTLINE_LABEL": html.escape(hotline or "Đang cập nhật"),
-        "HOTLINE_TEL": html.escape(config["hotline_tel"] or ""),
-        "ZALO_URL": html.escape(config["zalo_url"] or ""),
+        "HOUSE_URL": html.escape(house_url, quote=True),
+        "PRICE_ARTICLE_URL": html.escape(price_article_url, quote=True),
+        "HOTLINE_LABEL": html.escape(hotline),
+        "HOTLINE_TEL": html.escape(hotline_tel, quote=True),
+        "ZALO_URL": html.escape(zalo, quote=True),
         "CONFIG_JSON": config_json,
     }
     for token, value in replacements.items():

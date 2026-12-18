@@ -18,6 +18,13 @@ export function dataStatusMeta(status?: string | null): {
       description: 'Sự kiện đo lường thật đã ghi nhận.',
     };
   }
+  if (status === 'partial') {
+    return {
+      label: 'Dữ liệu một phần',
+      className: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
+      description: 'Một phần nguồn số đã nối; phần còn lại chưa đủ dữ liệu thật.',
+    };
+  }
   if (status === 'sample') {
     return {
       label: 'Dữ liệu mẫu',
@@ -59,14 +66,16 @@ export function HealthBadge({ status }: { status?: string | null }) {
 }
 
 export function serviceLabel(key: string): string {
+  if (key === 'houseandlife') return 'House & Life';
   if (key === 'bds') return 'BĐS';
   if (key === 'varena') return 'V-Arena';
-  if (key === 'farm') return 'Nông Sản Xanh';
+  if (key === 'nongsan') return 'Nông Sản Xanh';
   if (key === 'iqkids') return 'IQ Kids';
+  if (key === 'giaitri') return 'Giải trí';
   return key;
 }
 
-export const SERVICE_ORDER = ['bds', 'varena', 'farm', 'iqkids'] as const;
+export const SERVICE_ORDER = ['houseandlife', 'bds', 'varena', 'iqkids', 'nongsan', 'giaitri'] as const;
 
 export function KpiCard({
   label,

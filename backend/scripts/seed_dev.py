@@ -40,10 +40,12 @@ from app.services.site_config import get_brand_name, get_site_url  # noqa: E402
 
 PRODUCTION_ENVS = {"production", "prod"}
 PRODUCT_SEEDS = [
+    ("houseandlife", "House & Life", "brand", "active", {"path": "/house-and-life", "features": {}}),
     ("bds", "Bất động sản", "flagship", "active", {"path": "/", "features": {"listings": True}}),
     ("varena", "V-Arena", "satellite", "planned", {"path": "/varena", "features": {}}),
     ("iqkids", "IQ Kids", "satellite", "planned", {"path": "/iqkids", "features": {}}),
-    ("farm", "Farm-to-table", "satellite", "planned", {"path": "/farm", "features": {}}),
+    ("nongsan", "Nông Sản Xanh", "satellite", "planned", {"path": "/nongsan", "features": {}}),
+    ("giaitri", "Giải trí", "satellite", "planned", {"path": "/giaitri", "features": {}}),
 ]
 
 

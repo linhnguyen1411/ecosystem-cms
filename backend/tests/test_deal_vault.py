@@ -103,8 +103,17 @@ def test_deal_vault_rbac_and_manual_provider_status(client, db_session):
     assert "Sách" in cats and "Bàn ghế học tập" in cats
     placements = client.get("/api/deal-vault/placements", headers=admin_headers).json()["data"]
     codes = {row["code"] for row in placements}
-    for code in ("bds:trang-chinh", "varena:ket-qua-cong-cu", "iqkids:cuoi-bai", "nongsan:trang-chinh"):
+    for code in (
+        "bds:trang-chinh",
+        "varena:ket-qua-cong-cu",
+        "iqkids:cuoi-bai",
+        "nongsan:trang-chinh",
+        "giaitri:trang-chinh",
+    ):
         assert code in codes
+    assert not any(code.startswith(("farm:", "game:")) for code in codes)
+    assert client.get("/api/deal-vault/taxonomy?service_key=farm", headers=admin_headers).status_code == 400
+    assert client.get("/api/deal-vault/taxonomy?service_key=game", headers=admin_headers).status_code == 400
 
 
 def test_manual_import_dedupe_history_and_validation(client, db_session, admin_headers):

@@ -20,6 +20,12 @@ from ..services.content_plan import (
     save_content_plan,
     update_content_plan_item,
 )
+from ..services.hlcp_registry import (
+    latest_hlcp_health,
+    manifest_status,
+    probe_service_health,
+    refresh_manifest,
+)
 from ..services.satellite_content import validated_articles
 from ..services.service_cms import (
     build_dashboard,
@@ -75,6 +81,13 @@ class ServiceConfigUpdate(BaseModel):
         return value
 
 
+def _config_version(config) -> int:
+    try:
+        return max(1, int((config or {}).get("config_version") or 1))
+    except (TypeError, ValueError, AttributeError):
+        return 1
+
+
 def _require_admin(ctx: AuthContext) -> None:
     ctx.require_scope("settings.system")
 
@@ -113,6 +126,7 @@ def service_update(
     if row is None:
         base_config = dict((defaults.get("config") or {}))
         merged_config = normalize_service_config(base_config, config_fields)
+        merged_config["config_version"] = 1
         row = SiteProduct(
             id=new_id("sp"),
             key=normalized,
@@ -157,7 +171,9 @@ def service_update(
             if field in updates and updates[field] is not None:
                 setattr(row, field, updates[field])
         existing_config = row.config if isinstance(row.config, dict) else {}
+        next_version = _config_version(existing_config) + 1
         row.config = normalize_service_config(existing_config, config_fields)
+        row.config["config_version"] = next_version
         row.updated_at = now
         write_audit(
             db,
@@ -254,11 +270,23 @@ def service_health_overview(
 ):
     _require_admin(ctx)
     services = [item for item in list_services(db) if item["key"] in SERVICE_KEYS]
+    payloads = []
+    for service in services:
+        key = service["key"]
+        if probe:
+            refresh_manifest(db, key)
+            probe_service_health(db, key)
+        item = check_service_health(db, service, probe=probe)
+        item["hlcp"] = {
+            "manifest": manifest_status(db, key),
+            "health": latest_hlcp_health(db, key),
+        }
+        payloads.append(item)
     return success(
         {
             "generated_at": saigon_now_iso(),
             "cms": cms_health(db),
-            "services": [check_service_health(db, service, probe=probe) for service in services],
+            "services": payloads,
         }
     )
 
@@ -274,7 +302,16 @@ def service_health_one(
     service = get_service(db, key)
     if service is None:
         raise_error(404, "Không tìm thấy dịch vụ.")
-    return success(check_service_health(db, service, probe=probe))
+    normalized_key = service["key"]
+    if probe:
+        refresh_manifest(db, normalized_key)
+        probe_service_health(db, normalized_key)
+    result = check_service_health(db, service, probe=probe)
+    result["hlcp"] = {
+        "manifest": manifest_status(db, normalized_key),
+        "health": latest_hlcp_health(db, normalized_key),
+    }
+    return success(result)
 
 
 @router.get("/api/service-cms/satellite/articles")

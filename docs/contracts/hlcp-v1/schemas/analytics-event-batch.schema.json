@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://houseandlife.vn/docs/contracts/hlcp-v1/schemas/analytics-event-batch.schema.json",
+  "title": "HLCP/1 analytics event batch",
+  "description": "Batch gửi lên CMS Event Ingestion API; tối đa 50 sự kiện mỗi request, mỗi sự kiện vẫn phải có event_id riêng.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "events"],
+  "properties": {
+    "protocol": {
+      "const": "hlcp/1"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "$ref": "analytics-event.schema.json"
+      }
+    }
+  }
+}

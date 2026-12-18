@@ -23,10 +23,12 @@ const inputClass =
 
 const SERVICES = [
   { value: '', label: 'Chưa gán dịch vụ' },
+  { value: 'houseandlife', label: 'House & Life' },
   { value: 'bds', label: 'BĐS' },
   { value: 'varena', label: 'V-Arena' },
-  { value: 'farm', label: 'Nông Sản Xanh' },
   { value: 'iqkids', label: 'IQ Kids' },
+  { value: 'nongsan', label: 'Nông Sản Xanh' },
+  { value: 'giaitri', label: 'Giải trí' },
 ];
 
 function serviceLabel(value?: string | null): string {
@@ -250,10 +252,12 @@ export default function AffiliateAdminPage({ onNotify }: Props) {
             className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-white"
           >
             <option value="all">Tất cả dịch vụ</option>
+            <option value="houseandlife">House & Life</option>
             <option value="bds">BĐS</option>
             <option value="varena">V-Arena</option>
-            <option value="farm">Nông Sản Xanh</option>
             <option value="iqkids">IQ Kids</option>
+            <option value="nongsan">Nông Sản Xanh</option>
+            <option value="giaitri">Giải trí</option>
           </select>
           <select
             value={days}

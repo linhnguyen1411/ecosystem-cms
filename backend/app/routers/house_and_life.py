@@ -116,6 +116,8 @@ def house_and_life_asset(asset_path: str):
     media_type = mimetypes.guess_type(candidate.name)[0]
     if candidate.suffix.lower() == ".webp":
         media_type = "image/webp"
+    elif candidate.suffix.lower() == ".woff2":
+        media_type = "font/woff2"
     cache = "public, max-age=300" if suffix in (".css", ".js") else "public, max-age=86400"
     headers = {
         **SECURITY_HEADERS,

@@ -41,10 +41,12 @@ def test_service_config_defaults_update_validation_and_audit(client, db_session,
     listed = client.get("/api/service-cms/services", headers=admin_headers)
     assert listed.status_code == 200, listed.text
     services = {item["key"]: item for item in listed.json()["data"]}
-    assert set(services) >= {"bds", "varena", "iqkids", "farm"}
+    assert set(services) >= {"houseandlife", "bds", "varena", "iqkids", "nongsan", "giaitri"}
     assert services["bds"]["kind"] == "flagship"
     assert services["bds"]["name"] == "Bất động sản"
-    assert services["farm"]["name"] == "Nông Sản Xanh"
+    assert services["houseandlife"]["kind"] == "brand"
+    assert services["nongsan"]["name"] == "Nông Sản Xanh"
+    assert services["giaitri"]["name"] == "Giải trí"
     assert services["varena"]["admin_enabled"] is False
     assert services["varena"]["configured"] is False
 
@@ -209,7 +211,14 @@ def test_measurement_dashboard_overview_and_reports(client, db_session, admin_he
     overview = client.get("/api/service-cms/overview", headers=admin_headers)
     assert overview.status_code == 200, overview.text
     odata = overview.json()["data"]
-    assert {card["key"] for card in odata["services"]} == {"bds", "varena", "iqkids", "farm"}
+    assert {card["key"] for card in odata["services"]} == {
+        "houseandlife",
+        "bds",
+        "varena",
+        "iqkids",
+        "nongsan",
+        "giaitri",
+    }
     cards = {card["key"]: card for card in odata["services"]}
     assert cards["iqkids"]["data_status"] == "not_connected"
     assert cards["bds"]["totals"]["real_events"] >= 4
@@ -241,10 +250,10 @@ def test_measurement_dashboard_overview_and_reports(client, db_session, admin_he
     assert bad_report.status_code == 400
 
     # Dữ liệu mẫu chỉ có sample -> không tính là thật, vẫn tách riêng số mẫu.
-    record_event(db_session, "page_view", site_key="farm", metadata={"sample": True})
+    record_event(db_session, "page_view", site_key="nongsan", metadata={"sample": True})
     db_session.commit()
-    farm = client.get("/api/service-cms/services/farm/dashboard", headers=admin_headers)
-    fdata = farm.json()["data"]
+    nongsan = client.get("/api/service-cms/services/nongsan/dashboard", headers=admin_headers)
+    fdata = nongsan.json()["data"]
     assert fdata["data_status"] == "not_connected"
     assert fdata["totals"]["views"] == 0
     assert fdata["totals"]["real_events"] == 0
@@ -381,7 +390,14 @@ def test_health_endpoints_and_probe(client, db_session, admin_headers):
     assert data["cms"]["status"] == "online"
     assert data["cms"]["db"] == "ok"
     assert "disk" in data["cms"]
-    assert {item["service_key"] for item in data["services"]} == {"bds", "varena", "iqkids", "farm"}
+    assert {item["service_key"] for item in data["services"]} == {
+        "houseandlife",
+        "bds",
+        "varena",
+        "iqkids",
+        "nongsan",
+        "giaitri",
+    }
     assert all(item["status"] in ("not_checked", "not_connected") for item in data["services"])
 
     # Cấu hình URL không kết nối được, probe phải trả offline và có lỗi gần nhất.
@@ -423,12 +439,12 @@ def test_content_plan_14_days(client, db_session, admin_headers):
     assert len(by_service["bds"]) >= 4
     assert len(by_service["varena"]) >= 1
     assert len(by_service["iqkids"]) >= 1
-    assert len(by_service["farm"]) >= 1
+    assert len(by_service["nongsan"]) >= 1
     assert data["summary"]["total"] == 14
     assert data["summary"]["pending_approval"] == 14
     assert data["total_days"] == 14
     assert "Chưa nối dữ liệu" in data["decision_rule"]
-    assert any(item["service_key"] == "farm" and item["target_bds_url"] == "" for item in data["items"])
+    assert any(item["service_key"] == "nongsan" and item["target_bds_url"] == "" for item in data["items"])
 
     unapproved = client.patch(
         "/api/service-cms/content-plan/items/cp-01",
@@ -505,7 +521,7 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
     assert rdata["valid"] == 3
     assert rdata["errors"] == []
     by_service = {item["service_key"]: item for item in rdata["articles"]}
-    assert set(by_service) == {"varena", "iqkids", "farm"}
+    assert set(by_service) == {"varena", "iqkids", "nongsan"}
     for item in rdata["articles"]:
         assert len(item["bds_links"]) <= 3
         assert item["internal_links"]
@@ -513,7 +529,7 @@ def test_satellite_articles_public_and_validation(client, db_session, admin_head
         assert item["public_visible"] is False
         assert "noindex" in item["robots"]
         assert item["sitemap"] is False
-        if item["service_key"] == "farm":
+        if item["service_key"] == "nongsan":
             assert item["bds_links"] == []
         for link in item["bds_links"]:
             assert "utm_source=" in link["href"] and "utm_medium=satellite" in link["href"]
@@ -674,7 +690,14 @@ def test_shared_cms_excludes_smoke_staging_and_lead_events(client, db_session, a
 
 def test_service_order_public_url_and_audit_readable(client, db_session, admin_headers):
     listed = client.get("/api/service-cms/services", headers=admin_headers).json()["data"]
-    assert [item["key"] for item in listed[:4]] == ["bds", "varena", "farm", "iqkids"]
+    assert [item["key"] for item in listed[:6]] == [
+        "houseandlife",
+        "bds",
+        "varena",
+        "iqkids",
+        "nongsan",
+        "giaitri",
+    ]
     updated = client.put(
         "/api/service-cms/services/varena",
         json={"public_url": "https://varena.example.com/", "notes": "Trang công khai thử"},

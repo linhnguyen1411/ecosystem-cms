@@ -1,0 +1,38 @@
+{
+  "protocol": "hlcp/1",
+  "event_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c07",
+  "service_key": "giaitri",
+  "environment": "production",
+  "event_name": "game_complete",
+  "event_source": "browser",
+  "occurred_at": "2026-12-17T21:30:00+07:00",
+  "anonymous_id": "anon-giaitri-example-0001",
+  "session_id": "sess-giaitri-example-0001",
+  "page": {
+    "host": "giaitri.houseandlife.vn",
+    "path": "/game/ghi-nho",
+    "title": "Trò chơi ghi nhớ",
+    "referrer_host": "houseandlife.vn"
+  },
+  "object": {
+    "type": "game",
+    "id": "game-memory"
+  },
+  "attribution": {
+    "source": "houseandlife",
+    "medium": "referral",
+    "campaign": null,
+    "content": null,
+    "term": null
+  },
+  "device": {
+    "class": "desktop",
+    "browser_family": "chrome",
+    "os_family": "windows"
+  },
+  "metadata": {
+    "duration_seconds": 92,
+    "level": 3,
+    "completed": true
+  }
+}

@@ -7,6 +7,11 @@
   <meta name="description" content="{{META_DESCRIPTION}}">
   <meta name="robots" content="{{ROBOTS}}">
   <link rel="canonical" href="{{CANONICAL}}">
+  <meta name="theme-color" content="#faf6ee">
+  <link rel="icon" href="/house-and-life/assets/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/house-and-life/assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/house-and-life/assets/favicon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/house-and-life/assets/apple-touch-icon.png">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{BRAND}}">
   <meta property="og:title" content="{{TITLE}}">
@@ -14,306 +19,717 @@
   <meta property="og:url" content="{{CANONICAL}}">
   <meta property="og:image" content="{{OG_IMAGE}}">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preload" as="image" href="/house-and-life/assets/hero-home-900.webp" imagesrcset="/house-and-life/assets/hero-home-900.webp 900w, /house-and-life/assets/hero-home.webp 1280w" imagesizes="(max-width: 900px) 100vw, 560px" type="image/webp">
+  <link rel="preload" as="image" href="/house-and-life/assets/hero-home.webp" imagesrcset="/house-and-life/assets/hero-home-640.webp 640w, /house-and-life/assets/hero-home.webp 960w" imagesizes="(max-width: 980px) 100vw, 46vw" type="image/webp">
+  <link rel="stylesheet" href="/house-and-life/assets/fonts.css">
   <link rel="stylesheet" href="/house-and-life/assets/styles.css">
   <script type="application/ld+json">{{JSON_LD}}</script>
   <script>window.__HOL_CONFIG__ = {{CONFIG_JSON}};</script>
   <script src="/house-and-life/assets/app.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
-  {{PREVIEW_NOTE}}
+  <a class="skip-link" href="#main">Chuyển đến nội dung chính</a>
+
   <header class="site-header" id="top">
     <div class="container header-inner">
-      <a class="brand" href="#top" aria-label="{{BRAND}} — về đầu trang">
-        <span class="brand-mark" aria-hidden="true">H&amp;L</span>
+      <a class="brand" href="#top" aria-label="House & Life — về đầu trang">
+        <img class="brand-logo" src="/house-and-life/assets/logo-hol.webp" alt="" width="60" height="60" decoding="async">
         <span class="brand-text">
-          <strong>{{BRAND}}</strong>
-          <small>{{MAIN_SLOGAN}}</small>
+          <span class="brand-name">House <em class="brand-amp">&amp;</em> Life</span>
+          <span class="brand-tag">More than living</span>
         </span>
       </a>
-      <nav class="desktop-nav" aria-label="Điều hướng chính">
-        <a href="#house">House</a>
-        <a href="#life">Life</a>
+
+      <nav class="desktop-nav" aria-label="Menu chính">
+        <a href="#house">House · Nhà đất</a>
         <a href="#tien-ich">Tiện ích</a>
-        <a href="#bai-viet">Bài viết</a>
-        <a href="#ve-chung-toi">Về chúng tôi</a>
+        <a href="#life">Life · Gia đình</a>
+        <a href="#giai-tri">Giải trí</a>
+        <a href="#kien-thuc">Kiến thức</a>
       </nav>
+
       <div class="header-actions">
-        {{HEADER_CONTACT}}
-        <a class="btn btn-primary btn-sm" href="{{HOUSE_HEADER_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="header">Tìm nhà đất</a>
-        <a class="btn btn-outline btn-sm header-utility" href="#tien-ich">Dùng tiện ích miễn phí</a>
-        <button class="menu-toggle" type="button" id="mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Mở menu">Menu</button>
+        <a class="header-phone" href="tel:{{HOTLINE_TEL}}" data-hol-event="call_click" data-cta-location="header">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 3.5h2.9c.4 0 .8.3.9.7l.9 3.2c.1.4 0 .8-.4 1l-1.6 1.1a12.4 12.4 0 0 0 4.9 4.9l1.1-1.6c.2-.3.6-.5 1-.4l3.2.9c.4.1.7.5.7.9v2.9c0 .6-.5 1.1-1.1 1.1C10.4 18.6 5.4 13.6 5.5 4.6c0-.6.5-1.1 1.1-1.1Z" fill="currentColor"/></svg>
+          <span class="header-phone-number">{{HOTLINE_LABEL}}</span>
+        </a>
+        <a class="btn btn-primary btn-sm header-house-btn" href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="header">Tìm nhà đất</a>
+        <button class="menu-toggle" type="button" id="mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Mở menu">
+          <span class="menu-toggle-lines" aria-hidden="true"></span>
+          <span class="menu-toggle-text">Menu</span>
+        </button>
       </div>
     </div>
-    <nav class="mobile-nav" id="mobile-menu" aria-label="Điều hướng mobile" hidden>
+    <nav class="mobile-nav" id="mobile-menu" aria-label="Menu di động" hidden>
       <div class="container mobile-nav-inner">
-        <a href="#house">House</a>
-        <a href="#life">Life</a>
+        <a href="#house">House · Nhà đất</a>
         <a href="#tien-ich">Tiện ích</a>
-        <a href="#bai-viet">Bài viết</a>
-        <a href="#ve-chung-toi">Về chúng tôi</a>
-        <a class="btn btn-primary" href="{{HOUSE_HEADER_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="mobile_menu">Tìm nhà đất</a>
-        <a class="btn btn-outline" href="#tien-ich">Dùng tiện ích miễn phí</a>
+        <a href="#life">Life · Gia đình</a>
+        <a href="#giai-tri">Giải trí</a>
+        <a href="#kien-thuc">Kiến thức</a>
+        <a href="#lien-he">Liên hệ</a>
+        <a class="btn btn-primary" href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="mobile_menu">Tìm nhà đất</a>
       </div>
     </nav>
   </header>
 
   <main id="main">
+    <!-- 1. Hero -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">{{POSITIONING}}</p>
-          <h1 id="hero-title">{{MAIN_SLOGAN}}</h1>
-          <p class="hero-lead">{{HERO_DESCRIPTION}}</p>
-          <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="{{HOUSE_HERO_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="hero">Xem nhà đất Nam Đà Nẵng</a>
-            <a class="btn btn-outline btn-lg" href="#tien-ich">Tính lãi vay và chi phí sang tên</a>
-          </div>
-          <ul class="hero-points" aria-label="Điểm nổi bật">
-            <li>House: nhà đất lẻ Nam Đà Nẵng từ bdsnamdanang.vn</li>
-            <li>Tiện ích tính toán miễn phí, ghi rõ giả định</li>
-            <li>Life: dịch vụ quanh đời sống gia đình</li>
+          <p class="hero-slogan">House &amp; Life — More than living.</p>
+          <h1 id="hero-title">Tìm đúng ngôi nhà. Sống trọn <em class="hl-italic">mỗi ngày.</em></h1>
+          <p class="hero-lead">Kiến tạo giá trị sống, từ ngôi nhà đến cuộc sống mỗi ngày. House giúp gia đình bạn chọn nhà đất Nam Đà Nẵng với thông tin rõ ràng; Life đồng hành sau ngày về nhà mới — học tập, thể thao, bữa ăn và những phút thư giãn.</p>
+          <ul class="check-list hero-checks">
+            <li>Trọng tâm Nam Hòa Xuân — đất nền, nhà phố cho gia đình mua ở thật.</li>
+            <li>Giá và pháp lý kiểm chứng trước khi giới thiệu, không đăng lại tin cũ.</li>
+            <li>Tư vấn theo ngân sách thật — tính vay, thuế phí ngay trên trang này.</li>
           </ul>
         </div>
-        <div class="hero-media">
-          <picture>
-            <source type="image/webp" srcset="/house-and-life/assets/hero-home-900.webp 900w, /house-and-life/assets/hero-home.webp 1280w" sizes="(max-width: 900px) 100vw, 560px">
-            <img src="/house-and-life/assets/hero-home.webp" width="1280" height="714" alt="Gia đình đi bộ về nhà trong khu dân cư Nam Đà Nẵng" fetchpriority="high" decoding="async">
-          </picture>
+        <div class="hero-visual">
+          <div class="hero-frame" aria-hidden="true"></div>
+          <figure class="hero-media">
+            <picture>
+              <source type="image/webp" srcset="/house-and-life/assets/hero-home-640.webp 640w, /house-and-life/assets/hero-home.webp 960w" sizes="(max-width: 980px) 100vw, 46vw">
+              <img src="/house-and-life/assets/hero-home.webp" width="960" height="1200" alt="Nhà phố hiện đại nhiều cây xanh, đèn ấm bật sáng buổi tối trong khu dân cư Nam Đà Nẵng" fetchpriority="high" decoding="async">
+            </picture>
+          </figure>
+          <figure class="hero-badge">
+            <blockquote>“Vững tâm an cư, kiến tạo tương lai.”</blockquote>
+            <figcaption>Đó là lời hứa của House — mảng bất động sản tại bdsnamdanang.vn.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
 
-    <section class="section doors-section" aria-labelledby="doors-title">
+    <!-- 2. Quick find -->
+    <section class="quick-find-section" aria-labelledby="quickfind-title">
       <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Hai cánh cửa</p>
-          <h2 id="doors-title">Từ ngôi nhà đến cuộc sống mỗi ngày</h2>
-        </div>
-        <div class="doors-grid">
-          <article class="door-card door-house" id="house">
-            <p class="eyebrow">House</p>
-            <h3>Tìm nơi ở phù hợp</h3>
-            <p class="door-slogan">{{HOUSE_SLOGAN}}</p>
-            <p>Nhà đất lẻ Nam Đà Nẵng tại bdsnamdanang.vn: xem giá, pháp lý, hỗ trợ vay mua nhà và để sale tự đăng tin minh bạch. House là trang chủ lực về bất động sản của House &amp; Life.</p>
-            <ul class="mini-list">
-              <li>Tin nhà đất lẻ Nam Đà Nẵng, giá và pháp lý rõ ràng</li>
-              <li>Kênh đăng tin minh bạch cho sale</li>
-              <li>Tiện ích tính lãi vay, thuế phí sang tên</li>
-            </ul>
-            <div class="card-actions">
-              <a class="btn btn-primary" href="{{HOUSE_DOOR_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="door_house">Vào House — Nhà đất Nam Đà Nẵng</a>
+        <div class="quick-find" id="quick-find">
+          <div class="quick-find-head">
+            <h2 id="quickfind-title">Bạn đang tìm <em class="hl-italic">nhà ở đâu?</em></h2>
+            <p>Chọn nhanh ba tiêu chí, chúng tôi đưa bạn tới đúng nơi xem tin.</p>
+          </div>
+          <form class="quick-find-form" id="quick-find-form" novalidate>
+            <div class="quick-find-field">
+              <label for="qf-area">Khu vực</label>
+              <select id="qf-area" name="area">
+                <option value="Nam Hòa Xuân">Nam Hòa Xuân</option>
+                <option value="Hòa Xuân">Hòa Xuân</option>
+                <option value="Hòa Quý">Hòa Quý</option>
+                <option value="Nam Đà Nẵng">Nam Đà Nẵng</option>
+                <option value="Chưa cố định khu vực">Chưa cố định khu vực</option>
+              </select>
             </div>
-          </article>
-          <article class="door-card door-life" id="life">
-            <p class="eyebrow">Life</p>
-            <h3>Sống tốt trong ngôi nhà đó</h3>
-            <p>Dịch vụ và tiện ích quanh đời sống gia đình: đồ nhà ở, V-Arena, IQ Kids, Nông Sản Xanh và Giải trí game HTML. Dịch vụ chưa mở được ghi rõ trạng thái và nhận đăng ký quan tâm.</p>
-            <ul class="mini-list">
-              <li>Đồ nhà ở, thiết bị và đồ chuyển nhà</li>
-              <li>V-Arena, IQ Kids, Nông Sản Xanh</li>
-              <li>Giải trí: sàn game HTML thuần giải trí, tách riêng khỏi IQ Kids</li>
-            </ul>
-            <div class="card-actions">
-              <a class="btn btn-outline" href="#dich-vu" data-cta-location="door_life">Khám phá Life</a>
+            <div class="quick-find-field">
+              <label for="qf-budget">Ngân sách</label>
+              <select id="qf-budget" name="budget">
+                <option value="Dưới 3,5 tỷ">Dưới 3,5 tỷ</option>
+                <option value="3,5 – 4 tỷ" selected>3,5 – 4 tỷ</option>
+                <option value="4 – 6 tỷ">4 – 6 tỷ</option>
+                <option value="Trên 6 tỷ">Trên 6 tỷ</option>
+                <option value="Chưa cố định ngân sách">Chưa cố định ngân sách</option>
+              </select>
             </div>
-          </article>
+            <div class="quick-find-field">
+              <label for="qf-type">Loại nhà đất</label>
+              <select id="qf-type" name="property_type">
+                <option value="Đất nền">Đất nền</option>
+                <option value="Nhà phố">Nhà phố</option>
+                <option value="Căn hộ">Căn hộ</option>
+                <option value="Đất hoặc nhà đều được">Đất hoặc nhà đều được</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-pine quick-find-submit" id="qf-submit">Tìm theo tiêu chí</button>
+          </form>
+
+          <div class="quick-find-result" id="qf-result" hidden>
+            <p class="qf-summary" id="qf-summary" role="status" aria-live="polite"></p>
+            <div class="qf-actions">
+              <button type="button" class="btn btn-ghost" id="qf-copy">Sao chép tiêu chí</button>
+              <a class="btn btn-outline" href="{{ZALO_URL}}" target="_blank" rel="noopener" data-hol-event="zalo_click" data-cta-location="quick_find">Gửi qua Zalo</a>
+              <a class="btn btn-outline" href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="quick_find">Xem tin tại bdsnamdanang.vn →</a>
+            </div>
+            <p class="form-msg" id="qf-msg" role="status" aria-live="polite"></p>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section journey-section" id="hanh-trinh" aria-labelledby="journey-title">
+    <!-- 3. Trust strip -->
+    <section class="trust-strip" aria-label="Vì sao tin House & Life">
       <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Hành trình 4 chặng</p>
-          <h2 id="journey-title">Đồng hành từ chuẩn bị mua nhà đến sống cùng gia đình</h2>
-        </div>
-        <div class="journey-grid">{{JOURNEY_CARDS}}</div>
-      </div>
-    </section>
-
-    <section class="section utilities-section" id="tien-ich" aria-labelledby="utilities-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Tiện ích dùng ngay</p>
-          <h2 id="utilities-title">Tính nhanh chi phí mua nhà</h2>
-          <p>Miễn phí, không cần đăng ký. Mỗi công cụ hiển thị giả định, phiên bản công thức và ngày cập nhật; kết quả chỉ để tham khảo, không thay thế tư vấn tài chính, pháp lý hay thuế.</p>
-        </div>
-        <div class="tools-grid">{{UTILITY_CARDS}}</div>
-      </div>
-    </section>
-
-    <section class="section services-section" id="dich-vu" aria-labelledby="services-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Dịch vụ Life</p>
-          <h2 id="services-title">Những dịch vụ quanh đời sống gia đình</h2>
-          <p>Chỉ dịch vụ đã kết nối thật mới mở. Dịch vụ đang chuẩn bị hoặc chưa có nguồn chính thức được ghi rõ trạng thái; bạn có thể để lại nhu cầu để được thông báo khi mở.</p>
-        </div>
-        <div class="services-grid">{{SERVICE_CARDS}}</div>
-        <p class="meta">Sàn game Giải trí dành cho người dùng phổ thông, không phải game học tập và tách riêng khỏi IQ Kids. Mỗi game trước khi phát hành phải kiểm tra bản quyền nội dung/âm thanh/hình ảnh, hiệu năng mobile, độ tuổi, quảng cáo/affiliate và dữ liệu thu thập; không có game nào được tự thêm ngoài danh mục đã chốt.</p>
-      </div>
-    </section>
-
-    <section class="section articles-section" id="bai-viet" aria-labelledby="articles-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Bài viết theo hành trình</p>
-          <h2 id="articles-title">Nội dung chia theo 4 chặng mua nhà và sống cùng gia đình</h2>
-          <p>Bài viết thật đã duyệt được xuất bản; bài còn nháp được ghi rõ trạng thái chờ duyệt. Bài vệ tinh chỉ dẫn về House khi thật sự liên quan, dùng neo tự nhiên, gắn UTM và không rải liên kết toàn site.</p>
-        </div>
-        <div class="articles-grid">{{ARTICLE_COLUMNS}}</div>
-      </div>
-    </section>
-
-    {{DEAL_SECTION}}
-
-    <section class="section trust-section" id="niem-tin" aria-labelledby="trust-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Niềm tin</p>
-          <h2 id="trust-title">Thông tin minh bạch, không bịa số liệu</h2>
-        </div>
         <div class="trust-grid">
-          <article class="trust-card">
-            <h3>Nguồn dữ liệu &amp; ngày cập nhật</h3>
-            <p>Dữ liệu nhà đất và giá đất hiển thị tại trang nguồn bdsnamdanang.vn. Landing không sao chép tin đăng và không tự tạo giá; ngày cập nhật, phạm vi dữ liệu theo trang nguồn.</p>
-            <a class="text-link" href="{{PRICE_DATA_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="trust_price_data">Xem dữ liệu giá đất Nam Hòa Xuân</a>
+          <article class="trust-item">
+            <span class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3 5 6v5.2c0 4.3 2.9 8 7 9.3 4.1-1.3 7-5 7-9.3V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8.8 12.1 2.2 2.2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <div>
+              <h3>Kiểm chứng trước khi giới thiệu</h3>
+              <p>Mỗi tin nhà đất đều được kiểm tra giá, pháp lý và hiện trạng trước khi đến tay bạn.</p>
+            </div>
           </article>
-          <article class="trust-card">
-            <h3>Tin đăng và người đăng</h3>
-            <p>Tin nhà đất lẻ do sale tự đăng trên bdsnamdanang.vn. Thông tin người đăng và lịch sử cập nhật hiển thị theo năng lực hệ thống BĐS; khi chưa có dữ liệu xác minh, landing không hiển thị nhãn xác minh giả.</p>
+          <article class="trust-item">
+            <span class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="11" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </span>
+            <div>
+              <h3>Hiểu rõ khu vực mình bán</h3>
+              <p>Trọng tâm Nam Hòa Xuân và Nam Đà Nẵng — nơi chúng tôi nắm rõ từng tuyến đường, lô đất.</p>
+            </div>
           </article>
-          <article class="trust-card">
-            <h3>Tiện ích miễn phí, giả định rõ ràng</h3>
-            <p>Công cụ tính toán chỉ dùng công thức và giả định được công bố ngay cạnh kết quả, có phiên bản công thức và ngày cập nhật. Không có phí ẩn, không yêu cầu thông tin cá nhân để tính.</p>
+          <article class="trust-item">
+            <span class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><rect x="5" y="3.5" width="14" height="17" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 7.5h7M8.5 11.5h2.5M13 11.5h2.5M8.5 15.5h2.5M13 15.5h2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </span>
+            <div>
+              <h3>Tính trước, quyết định sau</h3>
+              <p>Công cụ tính vay, thuế phí và giá mỗi m² miễn phí, dùng ngay không cần để lại số điện thoại.</p>
+            </div>
           </article>
-          <article class="trust-card">
-            <h3>Affiliate &amp; dữ liệu cá nhân</h3>
-            <p>Deal đồ nhà ở chỉ hiển thị khi nối nguồn Shopee Affiliate/ACCESSTRADE thật, có nhãn affiliate rõ ràng. Không bán dữ liệu cá nhân; form chỉ thu thông tin liên hệ khi bạn chủ động gửi và đồng ý. Chỉ số công khai dùng số thật, không dùng số mẫu hay smoke.</p>
+          <article class="trust-item">
+            <span class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><path d="M6.6 3.5h2.9c.4 0 .8.3.9.7l.9 3.2c.1.4 0 .8-.4 1l-1.6 1.1a12.4 12.4 0 0 0 4.9 4.9l1.1-1.6c.2-.3.6-.5 1-.4l3.2.9c.4.1.7.5.7.9v2.9c0 .6-.5 1.1-1.1 1.1C10.4 18.6 5.4 13.6 5.5 4.6c0-.6.5-1.1 1.1-1.1Z" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+            </span>
+            <div>
+              <h3>Một đầu mối liên hệ</h3>
+              <p>Gọi hoặc nhắn Zalo {{HOTLINE_LABEL}} cho cả nhu cầu House và Life.</p>
+            </div>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="section about-section" id="ve-chung-toi" aria-labelledby="about-title">
-      <div class="container about-grid">
-        <div>
-          <p class="eyebrow">Về chúng tôi</p>
-          <h2 id="about-title">{{BRAND}} — {{MAIN_SLOGAN}}</h2>
-          <p>{{POSITIONING}}</p>
-          <p>House &amp; Life gồm hai phần: <strong>House</strong> là trang nhà đất Nam Đà Nẵng bdsnamdanang.vn — nơi sale tự đăng tin và người mua tìm nơi ở phù hợp; <strong>Life</strong> là các tiện ích và dịch vụ quanh đời sống gia đình như đồ nhà ở, thể thao, học tập cho trẻ, thực phẩm theo mùa và giải trí lành mạnh.</p>
-          <p>Landing này là trang thương hiệu mẹ định hướng và điều phối; House vẫn là nơi giao dịch bất động sản chính và không bị thay thế.</p>
+    <!-- 4. House -->
+    <section class="section house-section" id="house" aria-labelledby="house-title">
+      <div class="container house-grid">
+        <div class="house-copy">
+          <p class="kicker kicker-light">House · Bất động sản</p>
+          <h2 id="house-title">Ngôi nhà đúng bắt đầu từ <em class="hl-italic-light">thông tin đúng</em></h2>
+          <p class="house-lead">Trọng tâm Nam Hòa Xuân và Nam Đà Nẵng: đất nền, nhà phố có giá và pháp lý được kiểm chứng trước khi giới thiệu — tư vấn theo ngân sách thật, không thúc ép.</p>
+          <p class="house-slogan">“Vững tâm an cư, kiến tạo tương lai.”</p>
+          <ul class="check-list check-list-light">
+            <li>So sánh giá mỗi m², hướng, đường và pháp lý trước khi xem nhà.</li>
+            <li>Tính tiền vay và thuế phí trước khi đặt cọc.</li>
+            <li>Chưa có căn phù hợp, chúng tôi nói thẳng — không giới thiệu cho đủ.</li>
+          </ul>
+          <div class="house-actions">
+            <a class="btn btn-primary btn-lg" href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="house_section">Xem nhà đất đang bán →</a>
+            <a class="btn btn-light-outline btn-lg" href="tel:{{HOTLINE_TEL}}" data-hol-event="call_click" data-cta-location="house_section">Gọi {{HOTLINE_LABEL}}</a>
+          </div>
         </div>
-        <figure class="about-media">
-          <img src="/house-and-life/assets/family-home.webp" width="900" height="672" loading="lazy" decoding="async" alt="Gia đình quây quần trong phòng khách ngôi nhà mới">
-        </figure>
+        <div class="house-panel-wrap">
+          <div class="house-panel">
+            <a class="house-row" href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="house_panel_dat_nen">
+              <span class="house-row-num" aria-hidden="true">01</span>
+              <span class="house-row-body">
+                <strong>Đất nền Nam Hòa Xuân</strong>
+                <span>Đất nền khu Nam Hòa Xuân, pháp lý rõ ràng trước khi xem.</span>
+              </span>
+              <span class="house-row-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </a>
+            <a class="house-row" href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="house_panel_nha_pho">
+              <span class="house-row-num" aria-hidden="true">02</span>
+              <span class="house-row-body">
+                <strong>Nhà phố Nam Đà Nẵng</strong>
+                <span>Nhà phố cho gia đình mua ở thật tại Nam Đà Nẵng.</span>
+              </span>
+              <span class="house-row-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </a>
+            <a class="house-row" href="{{PRICE_ARTICLE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="house_panel_gia_dat">
+              <span class="house-row-num" aria-hidden="true">03</span>
+              <span class="house-row-body">
+                <strong>Giá đất Nam Hòa Xuân 3,5–4 tỷ</strong>
+                <span>Phân tích thị trường theo ngân sách 3,5–4 tỷ đồng.</span>
+              </span>
+              <span class="house-row-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </a>
+            <a class="house-row" href="#lien-he" data-cta-location="house_panel_ky_gui">
+              <span class="house-row-num" aria-hidden="true">04</span>
+              <span class="house-row-body">
+                <strong>Ký gửi bán nhà đất</strong>
+                <span>Gửi nhu cầu bán, House &amp; Life liên hệ lại theo thông tin bạn cung cấp.</span>
+              </span>
+              <span class="house-row-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </a>
+          </div>
+          <p class="house-panel-note">Toàn bộ tin đăng, dữ liệu giá và kiến thức pháp lý nằm tại bdsnamdanang.vn. Trang này là cửa ngõ chung để bạn chọn đúng cánh cửa cho gia đình mình.</p>
+        </div>
       </div>
     </section>
 
-    <section class="section forms-section" id="nhu-cau" aria-labelledby="forms-title">
+    <!-- 5. Utilities -->
+    <section class="section utilities-section" id="tien-ich" aria-labelledby="utilities-title">
+      <div class="container utilities-grid">
+        <div class="utilities-intro">
+          <p class="kicker">Tiện ích dùng ngay</p>
+          <h2 id="utilities-title">Tính trước, <em class="hl-italic">vững tâm</em> sau</h2>
+          <p class="utilities-lead">Ba công cụ miễn phí giúp bạn ước tính khoản trả hằng tháng, thuế phí sang tên và giá mỗi m² trước khi quyết định.</p>
+          <div class="utilities-example">
+            <p>Ví dụ: vay 2 tỷ đồng, lãi 8,5%/năm trong 20 năm — mỗi tháng khoảng 17.356.465 đồng, tổng lãi ước tính hơn 2,16 tỷ đồng.</p>
+            <a class="text-link" href="{{PRICE_ARTICLE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="utilities_article">Đọc phân tích giá đất Nam Hòa Xuân ngân sách 3,5–4 tỷ →</a>
+          </div>
+        </div>
+
+        <div class="calc-panel">
+          <div class="calc-tabs" role="tablist" aria-label="Chọn công cụ tính">
+            <button type="button" class="calc-tab is-active" role="tab" id="tab-loan" aria-selected="true" aria-controls="panel-loan" tabindex="0">Lãi vay mua nhà</button>
+            <button type="button" class="calc-tab" role="tab" id="tab-tax" aria-selected="false" aria-controls="panel-tax" tabindex="-1">Thuế phí sang tên</button>
+            <button type="button" class="calc-tab" role="tab" id="tab-ppm" aria-selected="false" aria-controls="panel-ppm" tabindex="-1">Giá theo m²</button>
+          </div>
+
+          <div class="calc-body">
+            <section class="calc-pane" id="panel-loan" role="tabpanel" aria-labelledby="tab-loan">
+              <h3>Lãi vay mua nhà</h3>
+              <p class="calc-desc">Ước tính khoản trả hằng tháng khi vay mua nhà theo dư nợ giảm dần.</p>
+              <div class="field-grid field-grid-3">
+                <div>
+                  <label for="loan-amount">Số tiền vay (triệu đồng)</label>
+                  <input id="loan-amount" name="loan_amount" type="number" inputmode="decimal" min="0" step="50" value="2000">
+                </div>
+                <div>
+                  <label for="loan-rate">Lãi suất năm (%)</label>
+                  <input id="loan-rate" name="annual_interest_rate" type="number" inputmode="decimal" min="0" step="0.1" value="8.5">
+                </div>
+                <div>
+                  <label for="loan-term">Thời hạn vay (năm)</label>
+                  <input id="loan-term" name="term_years" type="number" inputmode="numeric" min="0" step="1" value="20">
+                </div>
+              </div>
+              <div class="calc-result" aria-live="polite">
+                <p class="calc-result-label">Khoản trả hằng tháng ước tính</p>
+                <p class="calc-result-value" id="loan-monthly">17.356.465 đ/tháng</p>
+                <dl class="calc-result-meta">
+                  <div><dt>Tổng lãi ước tính</dt><dd id="loan-interest">2.165.551.520 đ</dd></div>
+                  <div><dt>Tổng phải trả</dt><dd id="loan-total">4.165.551.520 đ</dd></div>
+                </dl>
+                <p class="calc-guidance" id="loan-guidance" hidden>Nhập số tiền vay, lãi suất và thời hạn lớn hơn 0 để xem kết quả.</p>
+              </div>
+              <p class="calc-assumption">Giả định: lãi suất cố định trong suốt thời hạn vay, trả đều gốc và lãi hằng tháng theo dư nợ giảm dần; lãi suất thực tế tùy ngân hàng và có thể thay đổi.</p>
+            </section>
+
+            <section class="calc-pane" id="panel-tax" role="tabpanel" aria-labelledby="tab-tax" hidden>
+              <h3>Thuế phí sang tên</h3>
+              <p class="calc-desc">Ước tính lệ phí trước bạ và thuế thu nhập cá nhân khi mua nhà đất.</p>
+              <div class="field-grid">
+                <div>
+                  <label for="tax-price">Giá chuyển nhượng (triệu đồng)</label>
+                  <input id="tax-price" name="price" type="number" inputmode="decimal" min="0" step="50" value="3500">
+                </div>
+              </div>
+              <div class="calc-result" aria-live="polite">
+                <p class="calc-result-label">Tổng thuế phí sang tên ước tính</p>
+                <p class="calc-result-value" id="tax-total">87,5 triệu</p>
+                <dl class="calc-result-meta">
+                  <div><dt>Lệ phí trước bạ (0,5%)</dt><dd id="tax-fee">17.500.000 đ</dd></div>
+                  <div><dt>Thuế TNCN (2%)</dt><dd id="tax-pit">70.000.000 đ</dd></div>
+                </dl>
+                <p class="calc-guidance" id="tax-guidance" hidden>Nhập giá chuyển nhượng lớn hơn 0 để xem kết quả.</p>
+              </div>
+              <p class="calc-assumption">Giả định: giá chuyển nhượng theo hợp đồng làm căn cứ tính thuế phí; người bán hay người mua chịu thuế theo thỏa thuận; trường hợp được miễn giảm hoặc theo khung giá đất nhà nước có thể cho số tiền khác.</p>
+            </section>
+
+            <section class="calc-pane" id="panel-ppm" role="tabpanel" aria-labelledby="tab-ppm" hidden>
+              <h3>Giá theo m²</h3>
+              <p class="calc-desc">Ước tính giá mỗi m² từ giá bán và diện tích.</p>
+              <div class="field-grid">
+                <div>
+                  <label for="ppm-price">Giá bán (triệu đồng)</label>
+                  <input id="ppm-price" name="price" type="number" inputmode="decimal" min="0" step="50" value="3500">
+                </div>
+                <div>
+                  <label for="ppm-area">Diện tích (m²)</label>
+                  <input id="ppm-area" name="area_m2" type="number" inputmode="decimal" min="0" step="1" value="100">
+                </div>
+              </div>
+              <div class="calc-result" aria-live="polite">
+                <p class="calc-result-label">Giá mỗi m² ước tính</p>
+                <p class="calc-result-value" id="ppm-result">35 triệu/m²</p>
+                <p class="calc-guidance" id="ppm-guidance" hidden>Nhập giá bán và diện tích lớn hơn 0 để xem kết quả.</p>
+              </div>
+              <p class="calc-assumption">Giả định: giá bán và diện tích bạn nhập là đúng thực tế; kết quả chưa gồm phí môi giới hay chi phí phát sinh khác.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Life -->
+    <section class="section life-section" id="life" aria-labelledby="life-title">
+      <div class="container">
+        <div class="life-intro">
+          <div>
+            <p class="kicker">Life · Tiện ích gia đình</p>
+            <h2 id="life-title">Sau cánh cửa nhà, <em class="hl-italic">cuộc sống bắt đầu</em></h2>
+            <p class="life-lead">V-Arena đã chính thức ra mắt. IQ Kids, Nông Sản Xanh và Giải trí đang được chuẩn bị ra mắt — bạn có thể đăng ký nhận tin để được thông báo ngay khi dịch vụ sẵn sàng.</p>
+          </div>
+          <figure class="life-intro-media">
+            <img src="/house-and-life/assets/family-living.webp" width="1100" height="738" alt="Gia đình ngồi đọc sách cùng con trong phòng khách sáng sủa, nhiều cây xanh" loading="lazy" decoding="async">
+          </figure>
+        </div>
+
+        <div class="life-grid">
+          <article class="life-card life-card-varena">
+            <div class="life-media">
+              <img src="/house-and-life/assets/varena-badminton.webp" width="1000" height="667" alt="Người chơi cầu lông trên sân trong nhà ở Đà Nẵng" loading="lazy" decoding="async">
+              <span class="life-badge">Đang hoạt động</span>
+            </div>
+            <div class="life-body">
+              <div class="life-head">
+                <span class="life-icon life-icon-moss" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 4v12M4 10h12M14.5 14.5 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </span>
+                <h3>V-Arena</h3>
+              </div>
+              <p class="life-for">Dành cho: Người chơi cầu lông, đội nhóm và câu lạc bộ thể thao.</p>
+              <p class="life-benefit">Quản lý sân, chia tiền sân và ghi lại trận đấu gọn gàng để nhóm chơi cùng nhau dễ hơn.</p>
+              <div class="life-foot">
+                <p class="life-domain">Địa chỉ: <a href="https://v-arena.houseandlife.vn" target="_blank" rel="noopener" data-hol-event="cta_click" data-cta-location="life_varena">v-arena.houseandlife.vn ↗</a></p>
+                <a class="btn btn-outline" href="https://v-arena.houseandlife.vn" target="_blank" rel="noopener" data-hol-event="cta_click" data-cta-location="life_varena_cta">Khám phá V-Arena ↗</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="life-card life-card-iqkids">
+            <div class="life-media">
+              <img src="/house-and-life/assets/iqkids-study.webp" width="900" height="604" alt="Mẹ kèm con học bài bên bàn gỗ trong nhà" loading="lazy" decoding="async">
+              <span class="life-badge">Học mà chơi</span>
+            </div>
+            <div class="life-body">
+              <div class="life-head">
+                <span class="life-icon life-icon-river" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><path d="M4 5.5c2.5 0 2.5 1.6 5 1.6s2.5-1.6 5-1.6 2.5 1.6 5 1.6M4 11c2.5 0 2.5 1.6 5 1.6s2.5-1.6 5-1.6 2.5 1.6 5 1.6M4 16.5c2.5 0 2.5 1.6 5 1.6s2.5-1.6 5-1.6 2.5 1.6 5 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </span>
+                <h3>IQ Kids</h3>
+              </div>
+              <p class="life-for">Dành cho: Phụ huynh và trẻ nhỏ học tại nhà.</p>
+              <p class="life-benefit">Bài học và hoạt động tương tác giúp trẻ vừa học vừa chơi mỗi ngày trong một không gian giáo dục riêng biệt.</p>
+              <div class="life-foot">
+                <p class="life-domain">Sắp ra mắt tại: <span>iqkids.houseandlife.vn</span></p>
+                <button type="button" class="btn btn-outline" data-life-signup="iqkids">Đăng ký nhận tin</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="life-card life-card-farm">
+            <div class="life-media">
+              <img src="/house-and-life/assets/farm-market.webp" width="900" height="600" alt="Rau củ tươi xanh tại chợ Việt Nam" loading="lazy" decoding="async">
+              <span class="life-badge">Sắp ra mắt</span>
+            </div>
+            <div class="life-body">
+              <div class="life-head">
+                <span class="life-icon life-icon-green" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 19c3-5 6.5-8 11-10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </span>
+                <h3>Nông Sản Xanh</h3>
+              </div>
+              <p class="life-for">Dành cho: Gia đình muốn bữa ăn rau củ theo mùa, rõ nguồn gốc.</p>
+              <p class="life-benefit">Rau củ theo mùa từ nông trại đến bữa cơm nhà, rõ nguồn gốc và tươi ngon hơn mỗi ngày.</p>
+              <div class="life-foot">
+                <p class="life-domain">Sắp ra mắt tại: <span>nongsan.houseandlife.vn</span></p>
+                <button type="button" class="btn btn-outline" data-life-signup="nongsan">Đăng ký nhận tin</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="life-card life-card-game">
+            <div class="life-media life-media-pattern">
+              <span class="life-badge">Sắp ra mắt</span>
+            </div>
+            <div class="life-body">
+              <div class="life-head">
+                <span class="life-icon life-icon-terra" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="8" width="17" height="10" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11v4M6 13h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15.5" cy="12" r="1" fill="currentColor"/><circle cx="17.5" cy="14.5" r="1" fill="currentColor"/></svg>
+                </span>
+                <h3>Giải trí</h3>
+              </div>
+              <p class="life-for">Dành cho: Cả nhà thư giãn vài phút mỗi ngày.</p>
+              <p class="life-benefit">Ba trò chơi nhẹ chơi ngay trên trang, thuần giải trí — không cài đặt, không đăng ký, không nạp tiền.</p>
+              <div class="life-foot">
+                <p class="life-domain">Sắp ra mắt tại: <span>game.houseandlife.vn</span></p>
+                <a class="btn btn-sand" href="#giai-tri">Chơi thử ngay ↓</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Games -->
+    <section class="section games-section" id="giai-tri" aria-labelledby="games-title">
+      <div class="container">
+        <div class="games-shell">
+          <div class="section-head section-head-light">
+            <p class="kicker kicker-light">Life · Góc giải trí</p>
+            <h2 id="games-title">Ba trò chơi nhẹ, <em class="hl-italic-gold">chơi ngay tại đây</em></h2>
+            <p>Góc giải trí thuần túy cho cả nhà: không cài đặt, không đăng ký, không nạp tiền.</p>
+          </div>
+
+          <div class="games-layout">
+            <div class="game-tabs-col">
+              <div class="game-tabs" role="tablist" aria-label="Chọn trò chơi" aria-orientation="vertical">
+                <button type="button" class="game-tab is-active" role="tab" id="game-tab-memory" aria-selected="true" aria-controls="game-panel-memory" tabindex="0" data-game-tab="memory">
+                  <span class="game-tab-type">Rèn trí nhớ</span>
+                  <span class="game-tab-name">Lật thẻ trí nhớ <span class="game-tab-arrow" aria-hidden="true">→</span></span>
+                  <span class="game-tab-desc">Tìm đủ 6 cặp hình ẩn sau 12 thẻ.</span>
+                </button>
+                <button type="button" class="game-tab" role="tab" id="game-tab-stars" aria-selected="false" aria-controls="game-panel-stars" tabindex="-1" data-game-tab="stars">
+                  <span class="game-tab-type">Nhanh tay</span>
+                  <span class="game-tab-name">Bắt sao 30 giây <span class="game-tab-arrow" aria-hidden="true">→</span></span>
+                  <span class="game-tab-desc">Bấm theo ngôi sao vàng trước khi hết giờ.</span>
+                </button>
+                <button type="button" class="game-tab" role="tab" id="game-tab-reflex" aria-selected="false" aria-controls="game-panel-reflex" tabindex="-1" data-game-tab="reflex">
+                  <span class="game-tab-type">Phản xạ</span>
+                  <span class="game-tab-name">Phản xạ xanh <span class="game-tab-arrow" aria-hidden="true">→</span></span>
+                  <span class="game-tab-desc">Đợi đèn xanh rồi bấm thật nhanh.</span>
+                </button>
+              </div>
+              <button type="button" class="btn btn-light-outline game-notify-btn" data-life-signup="giaitri">Nhận tin khi Giải trí ra mắt</button>
+            </div>
+
+            <div class="games-playground">
+              <section class="game-panel" id="game-panel-memory" role="tabpanel" aria-labelledby="game-tab-memory">
+                <div class="game-panel-head">
+                  <div>
+                    <h3>Lật thẻ trí nhớ</h3>
+                    <p class="game-panel-desc">Lật hai thẻ để tìm cặp hình giống nhau.</p>
+                  </div>
+                  <div class="game-stats">
+                    <span>Số lượt lật: <strong id="memory-flips">0</strong></span>
+                    <span>Cặp đã tìm: <strong id="memory-pairs">0</strong>/6</span>
+                  </div>
+                </div>
+                <div class="memory-grid" id="memory-grid" role="group" aria-label="Bàn chơi lật thẻ"></div>
+                <p class="game-status" id="memory-status" role="status" aria-live="polite">Chọn hai thẻ để bắt đầu.</p>
+                <button type="button" class="btn btn-sand" id="memory-reset">Chơi lại, xáo thẻ mới</button>
+              </section>
+
+              <section class="game-panel" id="game-panel-stars" role="tabpanel" aria-labelledby="game-tab-stars" hidden>
+                <div class="game-panel-head">
+                  <div>
+                    <h3>Bắt sao 30 giây</h3>
+                    <p class="game-panel-desc">Bấm vào ngôi sao vàng khi nó xuất hiện.</p>
+                  </div>
+                  <div class="game-stats">
+                    <span>Điểm: <strong id="stars-score">0</strong></span>
+                    <span>Thời gian: <strong id="stars-time">30</strong>s</span>
+                    <span>Kỷ lục phiên này: <strong id="stars-best">0</strong></span>
+                  </div>
+                </div>
+                <div class="stars-grid" id="stars-grid" role="group" aria-label="Lưới 9 ô bắt sao"></div>
+                <p class="game-status" id="stars-status" role="status" aria-live="polite">Bấm “Bắt đầu chơi” để bắt đầu 30 giây.</p>
+                <button type="button" class="btn btn-sand" id="stars-start">Bắt đầu chơi</button>
+              </section>
+
+              <section class="game-panel" id="game-panel-reflex" role="tabpanel" aria-labelledby="game-tab-reflex" hidden>
+                <div class="game-panel-head">
+                  <div>
+                    <h3>Phản xạ xanh</h3>
+                    <p class="game-panel-desc">Bấm khi ô đổi sang màu xanh.</p>
+                  </div>
+                  <div class="game-stats">
+                    <span>Lần gần nhất: <strong id="reflex-last">—</strong></span>
+                    <span>Kỷ lục phiên này: <strong id="reflex-best">—</strong></span>
+                  </div>
+                </div>
+                <button type="button" class="reflex-pad" id="reflex-pad"><span id="reflex-text">Bấm để bắt đầu</span></button>
+                <p class="game-status" id="reflex-status" role="status" aria-live="polite">Bấm vào ô lớn rồi chờ đèn xanh xuất hiện.</p>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. Knowledge -->
+    <section class="section knowledge-section" id="kien-thuc" aria-labelledby="knowledge-title">
       <div class="container">
         <div class="section-head">
-          <p class="eyebrow">Để lại nhu cầu</p>
-          <h2 id="forms-title">Hai biểu mẫu tách riêng House và Life</h2>
-          <p>Nhu cầu House được chuyển về CRM riêng của bdsnamdanang.vn. Đăng ký Life được lưu theo từng dịch vụ để đo nhu cầu. Cả hai form đều có chống spam và thông báo kết quả thật; không gửi dữ liệu ra ngoài khi chưa nối thật.</p>
+          <p class="kicker">Kiến thức theo hành trình</p>
+          <h2 id="knowledge-title">Đọc đúng bài, <em class="hl-italic">đúng chặng bạn đang ở</em></h2>
         </div>
-        <div class="forms-grid">
-          <article class="form-card" id="nhu-cau-house">
-            <div class="form-head">
-              <h3>Nhu cầu mua nhà đất</h3>
-              {{HOUSE_FORM_BADGE}}
+        <div class="knowledge-list">
+          <article class="knowledge-row">
+            <p class="knowledge-stage">Chặng 1 · Chuẩn bị tài chính</p>
+            <div class="knowledge-body">
+              <h3>Chuẩn bị tài chính mua nhà: vay bao nhiêu là vừa sức?</h3>
+              <span class="soon-tag">Sắp xuất bản</span>
             </div>
-            <p class="meta">Dành cho người muốn tìm nhà/đất Nam Đà Nẵng. Lead không lưu thành lead dịch vụ trong CMS dùng chung.</p>
-            <form id="house-lead-form" class="lead-form" data-form="house" novalidate>
-              <label for="house-area">Khu vực quan tâm</label>
-              <select id="house-area" name="area" required>
-                <option value="">Chọn khu vực</option>
-                {{AREA_OPTIONS}}
-              </select>
-              <label for="house-budget">Ngân sách</label>
-              <select id="house-budget" name="budget" required>
-                <option value="">Chọn ngân sách</option>
-                {{BUDGET_OPTIONS}}
-              </select>
-              <label for="house-type">Loại nhà/đất</label>
-              <select id="house-type" name="property_type" required>
-                <option value="">Chọn loại</option>
-                {{TYPE_OPTIONS}}
-              </select>
-              <label for="house-phone">Số điện thoại / Zalo</label>
-              <input id="house-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="VD: 09xx xxx xxx" required>
-              <label for="house-note">Ghi chú thêm (không bắt buộc)</label>
-              <textarea id="house-note" name="note" rows="2" maxlength="500"></textarea>
-              <label class="check-row" for="house-consent">
-                <input id="house-consent" name="consent" type="checkbox" required>
-                <span>Tôi đồng ý được liên hệ về nhu cầu mua nhà đất này.</span>
-              </label>
-              <div class="hp-field" aria-hidden="true">
-                <label for="house-website">Website</label>
-                <input id="house-website" name="website" type="text" tabindex="-1" autocomplete="off">
-              </div>
-              <button type="submit" class="btn btn-primary">Gửi nhu cầu House</button>
-              <p class="form-msg" data-form-msg="house" role="status" aria-live="polite"></p>
-            </form>
           </article>
-          <article class="form-card" id="dang-ky-life">
-            <div class="form-head">
-              <h3>Đăng ký quan tâm dịch vụ Life</h3>
-              {{LIFE_FORM_BADGE}}
+          <article class="knowledge-row knowledge-row-live">
+            <p class="knowledge-stage">Chặng 2 · Chọn nơi ở</p>
+            <div class="knowledge-body">
+              <h3><a href="{{PRICE_ARTICLE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="knowledge_article">Giá đất Nam Hòa Xuân với ngân sách 3,5–4 tỷ: mua được gì, cần tránh gì?</a></h3>
+              <a class="knowledge-link" href="{{PRICE_ARTICLE_URL}}" target="_blank" rel="noopener">Đọc bài ↗</a>
             </div>
-            <p class="meta">Đăng ký được lưu theo từng dịch vụ để đo nhu cầu và liên hệ khi dịch vụ mở.</p>
-            <form id="life-registration-form" class="lead-form" data-form="life" novalidate>
-              <label for="life-service">Dịch vụ quan tâm</label>
-              <select id="life-service" name="service_key" required>
-                <option value="">Chọn dịch vụ</option>
-                {{LIFE_SERVICE_OPTIONS}}
-              </select>
-              <label for="life-channel">Kênh liên hệ</label>
-              <select id="life-channel" name="contact_channel" required>
-                <option value="phone">Điện thoại</option>
-                <option value="zalo">Zalo</option>
-                <option value="email">Email</option>
-              </select>
-              <label for="life-contact">Thông tin liên hệ (SĐT/Zalo hoặc email)</label>
-              <input id="life-contact" name="contact_value" type="text" autocomplete="tel" placeholder="SĐT/Zalo hoặc email" required>
-              <label class="check-row" for="life-consent">
-                <input id="life-consent" name="consent" type="checkbox" required>
-                <span>Tôi đồng ý nhận tin về dịch vụ đã chọn.</span>
-              </label>
-              <div class="hp-field" aria-hidden="true">
-                <label for="life-website">Website</label>
-                <input id="life-website" name="website" type="text" tabindex="-1" autocomplete="off">
-              </div>
-              <button type="submit" class="btn btn-primary">Đăng ký quan tâm Life</button>
-              <p class="form-msg" data-form-msg="life" role="status" aria-live="polite"></p>
-            </form>
+          </article>
+          <article class="knowledge-row">
+            <p class="knowledge-stage">Chặng 3 · Những ngày đầu</p>
+            <div class="knowledge-body">
+              <h3>30 ngày đầu về nhà mới: việc nên làm trước, mua sắm sau</h3>
+              <span class="soon-tag">Sắp xuất bản</span>
+            </div>
+          </article>
+          <article class="knowledge-row">
+            <p class="knowledge-stage">Chặng 4 · Sống cùng gia đình</p>
+            <div class="knowledge-body">
+              <h3>Chọn trường, sân chơi và chợ cho cả nhà</h3>
+              <span class="soon-tag">Sắp xuất bản</span>
+            </div>
           </article>
         </div>
-        <p class="meta">Khi gửi form, bạn đồng ý xử lý thông tin liên hệ theo <a href="#chinh-sach-rieng-tu">chính sách riêng tư</a>. Chúng tôi không bán dữ liệu cá nhân.</p>
       </div>
     </section>
 
-    <section class="section legal-section" id="chinh-sach" aria-labelledby="legal-title">
+    <!-- 9. Principles -->
+    <section class="section principles-section" id="nguyen-tac" aria-labelledby="principles-title">
       <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Chính sách</p>
-          <h2 id="legal-title">Riêng tư, điều khoản và công bố affiliate</h2>
+        <div class="principles-grid">
+          <div class="principles-left">
+            <p class="kicker">Cam kết của chúng tôi</p>
+            <h2 id="principles-title" class="principles-quote">“Chúng tôi chỉ giới thiệu những gì <em class="hl-italic">đã được kiểm chứng</em>.”</h2>
+            <p class="principles-explain">Đó là cam kết của House &amp; Life. Mỗi tin đăng, mỗi dịch vụ và mỗi bài viết đều phản ánh đúng thông tin đã xác minh — không chạy theo số lượng.</p>
+          </div>
+          <ol class="principles-list">
+            <li>
+              <span class="principle-num" aria-hidden="true">01</span>
+              <div>
+                <h3>Thông tin được kiểm chứng</h3>
+                <p>Giá, pháp lý và hiện trạng nhà đất được kiểm tra kỹ trước khi giới thiệu đến bạn.</p>
+              </div>
+            </li>
+            <li>
+              <span class="principle-num" aria-hidden="true">02</span>
+              <div>
+                <h3>Minh bạch nội dung hợp tác</h3>
+                <p>Nội dung có hoa hồng từ đối tác luôn được ghi rõ, tách biệt hoàn toàn với nội dung biên tập.</p>
+              </div>
+            </li>
+            <li>
+              <span class="principle-num" aria-hidden="true">03</span>
+              <div>
+                <h3>Chất lượng trước số lượng</h3>
+                <p>Chúng tôi chỉ ra mắt dịch vụ khi đã sẵn sàng phục vụ gia đình bạn — không hứa hẹn ngày ra mắt hay con số chưa có.</p>
+              </div>
+            </li>
+            <li>
+              <span class="principle-num" aria-hidden="true">04</span>
+              <div>
+                <h3>Đồng hành trọn vẹn</h3>
+                <p>Nhà đất Nam Đà Nẵng là nền tảng khởi đầu; các tiện ích Life đồng hành cùng gia đình sau ngày về nhà mới.</p>
+              </div>
+            </li>
+          </ol>
         </div>
-        <div class="legal-grid">
-          <article class="legal-card" id="chinh-sach-rieng-tu">
-            <h3>Chính sách riêng tư</h3>
-            <p>Chúng tôi chỉ thu thông tin liên hệ (số điện thoại/Zalo/email) khi bạn chủ động gửi form và đồng ý. Thông tin được dùng để phản hồi nhu cầu, không bán cho bên thứ ba. Sự kiện đo lường không chứa số điện thoại/email; không thu thập dữ liệu trẻ em quá mức cần thiết. Bạn có thể yêu cầu xóa thông tin qua hotline {{HOTLINE_LABEL}}.</p>
-          </article>
-          <article class="legal-card" id="dieu-khoan">
-            <h3>Điều khoản sử dụng</h3>
-            <p>Thông tin, công cụ tính toán và bài viết trên landing chỉ mang tính tham khảo, không phải cam kết lãi suất, giá hay tư vấn tài chính/pháp lý/thuế. Dữ liệu nhà đất và giao dịch thực hiện tại bdsnamdanang.vn hoặc đơn vị cung cấp dịch vụ tương ứng. Dịch vụ chưa mở không nhận phí và không cam kết ngày mở.</p>
-          </article>
-          <article class="legal-card" id="cong-bo-affiliate">
-            <h3>Công bố affiliate</h3>
-            <p>Một số liên kết sản phẩm/deal đồ nhà ở có thể là liên kết affiliate (Shopee Affiliate/ACCESSTRADE) và House &amp; Life có thể nhận hoa hồng khi bạn mua qua liên kết, không làm tăng giá bạn trả. Liên kết affiliate được ghi nhãn rõ; giá, khuyến mãi và điều kiện hiển thị theo nguồn tại thời điểm cập nhật. Khi chưa nối nguồn thật, khối deal được ẩn hoặc ghi rõ trạng thái trống.</p>
-          </article>
+
+        <div class="domain-map">
+          <div class="domain-map-intro">
+            <h3>houseandlife.vn — Hệ sinh thái dịch vụ House &amp; Life</h3>
+            <p>Từ nhà đất đến từng tiện ích gia đình, tất cả dịch vụ của House &amp; Life được giới thiệu và truy cập tại đây.</p>
+          </div>
+          <ul class="domain-list">
+            <li>
+              <span class="domain-name">House</span>
+              <a href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="domain_map">bdsnamdanang.vn ↗</a>
+            </li>
+            <li>
+              <span class="domain-name">V-Arena</span>
+              <a href="https://v-arena.houseandlife.vn" target="_blank" rel="noopener" data-hol-event="cta_click" data-cta-location="domain_map">v-arena.houseandlife.vn ↗</a>
+            </li>
+            <li>
+              <span class="domain-name">IQ Kids</span>
+              <span class="domain-soon">iqkids.houseandlife.vn · Sắp ra mắt</span>
+            </li>
+            <li>
+              <span class="domain-name">Nông Sản Xanh</span>
+              <span class="domain-soon">nongsan.houseandlife.vn · Sắp ra mắt</span>
+            </li>
+            <li>
+              <span class="domain-name">Giải trí</span>
+              <span class="domain-soon">game.houseandlife.vn · Sắp ra mắt</span>
+            </li>
+            <li>
+              <span class="domain-name">Hotline / Zalo</span>
+              <span class="domain-links">
+                <a href="tel:{{HOTLINE_TEL}}" data-hol-event="call_click" data-cta-location="domain_map">{{HOTLINE_LABEL}}</a>
+                <a href="{{ZALO_URL}}" target="_blank" rel="noopener" data-hol-event="zalo_click" data-cta-location="domain_map">Nhắn Zalo</a>
+              </span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. Contact -->
+    <section class="section contact-section" id="lien-he" aria-labelledby="contact-title">
+      <div class="container">
+        <div class="contact-box">
+          <div class="contact-intro">
+            <p class="kicker kicker-light">Bắt đầu từ nhu cầu của bạn</p>
+            <h2 id="contact-title">Một ngôi nhà mới, hay <em class="hl-italic-cream">cuộc sống tốt hơn</em> trong ngôi nhà đó?</h2>
+            <p class="contact-lead">Chọn nhóm nhu cầu, để lại tên và số điện thoại/Zalo. Chúng tôi soạn sẵn nội dung để bạn gửi qua Zalo hoặc gọi trực tiếp — không mất thời gian mô tả lại.</p>
+            <div class="contact-quick">
+              <a class="contact-quick-card" href="tel:{{HOTLINE_TEL}}" data-hol-event="call_click" data-cta-location="contact_card">
+                <span class="contact-quick-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><path d="M6.6 3.5h2.9c.4 0 .8.3.9.7l.9 3.2c.1.4 0 .8-.4 1l-1.6 1.1a12.4 12.4 0 0 0 4.9 4.9l1.1-1.6c.2-.3.6-.5 1-.4l3.2.9c.4.1.7.5.7.9v2.9c0 .6-.5 1.1-1.1 1.1C10.4 18.6 5.4 13.6 5.5 4.6c0-.6.5-1.1 1.1-1.1Z" fill="currentColor"/></svg>
+                </span>
+                <span class="contact-quick-text">
+                  <small>Gọi trực tiếp</small>
+                  <strong>{{HOTLINE_LABEL}}</strong>
+                </span>
+              </a>
+              <a class="contact-quick-card" href="{{ZALO_URL}}" target="_blank" rel="noopener" data-hol-event="zalo_click" data-cta-location="contact_card">
+                <span class="contact-quick-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 17h-6.2L10 20.5V17H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7.5 10.5h9M7.5 13.5h5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </span>
+                <span class="contact-quick-text">
+                  <small>Nhắn Zalo</small>
+                  <strong>{{HOTLINE_LABEL}}</strong>
+                </span>
+              </a>
+            </div>
+          </div>
+
+          <div class="contact-card">
+            <div class="need-toggle" role="group" aria-label="Chọn nhóm nhu cầu">
+              <button type="button" class="need-toggle-btn is-active" id="need-group-house" aria-pressed="true" data-need-group="house">Nhu cầu nhà đất</button>
+              <button type="button" class="need-toggle-btn" id="need-group-life" aria-pressed="false" data-need-group="life">Nhu cầu Life</button>
+            </div>
+            <form class="need-form" id="need-form" novalidate>
+              <label for="contact-need">Bạn cần gì?</label>
+              <select id="contact-need" name="need">
+                <option value="Đất nền Nam Hòa Xuân">Đất nền Nam Hòa Xuân</option>
+                <option value="Nhà phố Nam Đà Nẵng">Nhà phố Nam Đà Nẵng</option>
+                <option value="Căn hộ">Căn hộ</option>
+                <option value="Ký gửi bán nhà đất">Ký gửi bán nhà đất</option>
+                <option value="Tư vấn pháp lý / vay mua nhà">Tư vấn pháp lý / vay mua nhà</option>
+              </select>
+
+              <label for="contact-name">Họ tên</label>
+              <input id="contact-name" name="name" type="text" autocomplete="name" maxlength="80" placeholder="Nguyễn Văn A" required>
+
+              <label for="contact-phone">Số điện thoại / Zalo</label>
+              <input id="contact-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="09xx xxx xxx" required>
+
+              <label for="contact-note">Mô tả thêm <span class="optional">(không bắt buộc)</span></label>
+              <textarea id="contact-note" name="note" rows="3" maxlength="600" placeholder="Ví dụ: cần đất nền Nam Hòa Xuân ngân sách 3,5 – 4 tỷ, muốn xem vào cuối tuần."></textarea>
+
+              <p class="form-msg" id="need-form-msg" role="status" aria-live="polite"></p>
+              <button type="submit" class="btn btn-primary btn-block" id="need-submit">Soạn nội dung gửi</button>
+            </form>
+
+            <div class="compose-result" id="compose-result" hidden>
+              <h3>Nội dung đã soạn</h3>
+              <p class="compose-hint">Bạn chọn cách gửi bên dưới — trang không tự gửi thay bạn.</p>
+              <pre class="compose-text" id="compose-text" tabindex="0"></pre>
+              <div class="compose-actions">
+                <button type="button" class="btn btn-outline" id="compose-copy">Sao chép nội dung</button>
+                <a class="btn btn-dark" id="compose-zalo" href="{{ZALO_URL}}" target="_blank" rel="noopener" data-hol-event="zalo_click" data-cta-location="contact_compose">Mở Zalo để gửi →</a>
+                <a class="btn btn-ghost" href="tel:{{HOTLINE_TEL}}" data-hol-event="call_click" data-cta-location="contact_compose">Gọi {{HOTLINE_LABEL}}</a>
+              </div>
+              <p class="form-msg" id="compose-msg" role="status" aria-live="polite"></p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -322,56 +738,55 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-brand">
-        <strong>{{BRAND}}</strong>
-        <p>{{MAIN_SLOGAN}} — {{POSITIONING}}</p>
-        <p class="meta">Hotline hỗ trợ: <strong>{{HOTLINE_LABEL}}</strong></p>
-        <div class="footer-contact">{{CONTACT_BUTTONS}}</div>
-        <p class="meta">© {{BRAND}} <span id="hol-year"></span>. Thông tin chỉ mang tính tham khảo.</p>
+        <p class="footer-logo-row">
+          <img class="footer-logo-img" src="/house-and-life/assets/logo-hol.webp" alt="" width="64" height="64" loading="lazy" decoding="async">
+          <span class="footer-logo">House <em>&amp;</em> Life</span>
+        </p>
+        <p class="footer-slogan">More than living.</p>
+        <p class="footer-desc">House &amp; Life kết nối nhà đất Nam Đà Nẵng với cuộc sống gia đình trọn vẹn mỗi ngày.</p>
       </div>
       <div class="footer-col">
-        <h3>House</h3>
+        <h3>Khám phá</h3>
         <ul>
-          <li><a href="{{HOUSE_FOOTER_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="footer">Nhà đất Nam Đà Nẵng</a></li>
-          <li><a href="{{PRICE_DATA_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="footer_price_data">Dữ liệu giá đất Nam Hòa Xuân</a></li>
-          <li><a href="#tien-ich">Tiện ích mua nhà</a></li>
+          <li><a href="#house">House · Nhà đất</a></li>
+          <li><a href="#tien-ich">Tiện ích</a></li>
+          <li><a href="#life">Life · Gia đình</a></li>
+          <li><a href="#giai-tri">Giải trí</a></li>
+          <li><a href="#kien-thuc">Kiến thức</a></li>
         </ul>
       </div>
       <div class="footer-col">
-        <h3>Life</h3>
-        <ul>{{LIFE_FOOTER_LINKS}}</ul>
-      </div>
-      <div class="footer-col">
-        <h3>Về House &amp; Life</h3>
+        <h3>Liên hệ</h3>
         <ul>
-          <li><a href="#ve-chung-toi">Về chúng tôi</a></li>
-          <li><a href="#nhu-cau">Liên hệ / để lại nhu cầu</a></li>
-          <li><a href="#chinh-sach-rieng-tu">Chính sách riêng tư</a></li>
-          <li><a href="#dieu-khoan">Điều khoản sử dụng</a></li>
-          <li><a href="#cong-bo-affiliate">Công bố affiliate</a></li>
+          <li><a href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="footer">bdsnamdanang.vn ↗</a></li>
+          <li><a href="tel:{{HOTLINE_TEL}}" data-hol-event="call_click" data-cta-location="footer">Hotline {{HOTLINE_LABEL}}</a></li>
+          <li><a href="{{ZALO_URL}}" target="_blank" rel="noopener" data-hol-event="zalo_click" data-cta-location="footer">Zalo {{HOTLINE_LABEL}}</a></li>
+          <li><a href="#lien-he">Gửi nhu cầu</a></li>
         </ul>
       </div>
+    </div>
+    <div class="container footer-bottom">
+      <p>© House &amp; Life — houseandlife.vn · House: “Vững tâm an cư, kiến tạo tương lai” tại bdsnamdanang.vn</p>
+      <p class="footer-legal">Chính sách bảo mật · Điều khoản sử dụng · Nội dung giới thiệu đối tác luôn ghi nhãn</p>
     </div>
   </footer>
 
-  <div class="game-modal" id="game-modal" role="dialog" aria-modal="true" aria-labelledby="game-modal-title" hidden>
-    <div class="game-modal-backdrop" data-game-close></div>
-    <div class="game-modal-panel" role="document">
-      <div class="game-modal-head">
-        <div>
-          <h2 id="game-modal-title">Game giải trí</h2>
-          <p class="meta">Game HTML thuần giải trí, tách riêng khỏi IQ Kids. Khung chơi tách biệt; không quảng cáo cá nhân hóa cho trẻ em và không thu thập dữ liệu trẻ em.</p>
-        </div>
-        <button type="button" class="btn btn-outline btn-sm" data-game-close aria-label="Đóng game và quay lại trang">Thoát game</button>
-      </div>
-      <div class="game-frame-wrap" id="game-frame-wrap">
-        <p class="meta">Đang tải game...</p>
-      </div>
-      <p class="meta">Không chia sẻ thông tin cá nhân khi chơi. Bạn có thể thoát bất cứ lúc nào để quay lại landing.</p>
-    </div>
-  </div>
+  <nav class="mobile-bar" aria-label="Liên hệ nhanh">
+    <a class="mobile-bar-btn" href="tel:{{HOTLINE_TEL}}" data-hol-event="call_click" data-cta-location="mobile_bar">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 3.5h2.9c.4 0 .8.3.9.7l.9 3.2c.1.4 0 .8-.4 1l-1.6 1.1a12.4 12.4 0 0 0 4.9 4.9l1.1-1.6c.2-.3.6-.5 1-.4l3.2.9c.4.1.7.5.7.9v2.9c0 .6-.5 1.1-1.1 1.1C10.4 18.6 5.4 13.6 5.5 4.6c0-.6.5-1.1 1.1-1.1Z" fill="currentColor"/></svg>
+      Gọi ngay
+    </a>
+    <a class="mobile-bar-btn" href="{{ZALO_URL}}" target="_blank" rel="noopener" data-hol-event="zalo_click" data-cta-location="mobile_bar">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 17h-6.2L10 20.5V17H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      Zalo
+    </a>
+    <a class="mobile-bar-btn mobile-bar-house" href="{{HOUSE_URL}}" target="_blank" rel="noopener" data-hol-event="house_click" data-cta-location="mobile_bar">
+      Tìm nhà đất →
+    </a>
+  </nav>
 
   <noscript>
-    <p class="noscript-note">Trang vẫn xem được nội dung và liên kết khi chưa bật JavaScript; công cụ tính toán, form và sổ đo lường cần JavaScript. Bạn có thể gọi hotline {{HOTLINE_LABEL}} để được hỗ trợ.</p>
+    <p class="noscript-note">Trang vẫn xem được nội dung và liên kết khi chưa bật JavaScript. Công cụ tính và trò chơi cần JavaScript; bạn có thể gọi hotline {{HOTLINE_LABEL}} để được hỗ trợ.</p>
   </noscript>
 </body>
 </html>

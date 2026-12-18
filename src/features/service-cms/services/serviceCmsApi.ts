@@ -55,7 +55,57 @@ export type MetricTotals = {
   data_status: 'real' | 'sample' | 'not_connected' | string;
 };
 
-export type DataStatus = 'real' | 'sample' | 'not_connected' | string;
+export type DataStatus = 'real' | 'partial' | 'sample' | 'not_connected' | string;
+
+export type HlcpSummarySnapshot = {
+  status: 'ok' | 'stale' | 'invalid' | 'unreachable' | 'not_configured' | 'not_connected' | string;
+  source: string;
+  source_label: string;
+  endpoint?: string | null;
+  requested_period_from?: string;
+  requested_period_to?: string;
+  period_from?: string;
+  period_to?: string;
+  period_match?: boolean;
+  data_state?: string | null;
+  updated_at?: string | null;
+  fetched_at?: string | null;
+  last_good_at?: string | null;
+  last_attempt_at?: string | null;
+  stale: boolean;
+  cached: boolean;
+  error?: string | null;
+  metrics?: Record<string, number | null> | null;
+  note?: string;
+};
+
+export type HlcpReconciliationRow = {
+  metric: string;
+  cms_events: { source: string; source_label: string; metric: string; value: number };
+  satellite_summary: { source: string; source_label: string; metric: string; value: number };
+  match: boolean;
+  delta: number;
+};
+
+export type HlcpReconciliation = {
+  method_note: string;
+  rows: HlcpReconciliationRow[];
+  has_discrepancy: boolean;
+};
+
+export type ServiceDashboardSources = {
+  cms_events: {
+    source: string;
+    source_label: string;
+    data_status: string;
+    events: number;
+    real_events: number;
+    views: number;
+    visitors?: number;
+    affiliate_clicks: number;
+  };
+  satellite_summary: HlcpSummarySnapshot;
+};
 
 export type ServiceHealth = {
   service_key: string;
@@ -154,6 +204,13 @@ export type ServiceDashboard = {
     revenue_note?: string;
   };
   health: ServiceHealth;
+  sources?: ServiceDashboardSources;
+  reconciliation?: HlcpReconciliation;
+  hlcp?: {
+    manifest?: Record<string, unknown>;
+    health?: Record<string, unknown>;
+    summary?: HlcpSummarySnapshot;
+  };
   content_plan_summary: Record<string, unknown>;
 };
 
@@ -173,6 +230,13 @@ export type ServiceOverviewCard = {
   data_status: DataStatus;
   data_note: string;
   totals: MetricTotals;
+  sources?: ServiceDashboardSources;
+  reconciliation?: HlcpReconciliation;
+  hlcp?: {
+    manifest?: Record<string, unknown>;
+    health?: Record<string, unknown>;
+    summary?: HlcpSummarySnapshot;
+  };
   health: ServiceHealth;
   content_plan_summary: Record<string, unknown>;
 };

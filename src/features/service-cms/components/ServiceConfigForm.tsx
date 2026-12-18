@@ -94,6 +94,7 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
         <label className="min-w-0 space-y-1 text-[11px] font-semibold text-slate-400">
           Loại
           <select value={kind} onChange={e => setKind(e.target.value)} className={inputClass}>
+            <option value="brand">Thương hiệu mẹ</option>
             <option value="flagship">Mũi nhọn</option>
             <option value="satellite">Vệ tinh</option>
             <option value="internal">Nội bộ</option>
@@ -147,7 +148,7 @@ export default function ServiceConfigForm({ service, onNotify, onSaved, onClose 
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] text-slate-500">
-          Thay đổi chỉ lưu cấu hình trong CMS staging. Không tự động sửa DNS, TLS, nginx hay dữ liệu production.
+          Thay đổi chỉ lưu cấu hình trong CMS. Không tự động sửa DNS, TLS hay nginx.
         </p>
         <button
           type="button"

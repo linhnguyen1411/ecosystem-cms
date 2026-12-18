@@ -1,0 +1,36 @@
+{
+  "protocol": "hlcp/1",
+  "event_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02",
+  "service_key": "bds",
+  "environment": "production",
+  "event_name": "call_click",
+  "event_source": "browser",
+  "occurred_at": "2026-12-17T20:56:10+07:00",
+  "anonymous_id": "anon-bds-example-0001",
+  "session_id": "sess-bds-example-0001",
+  "page": {
+    "host": "bdsnamdanang.vn",
+    "path": "/nha-pho-hoa-xuan-vi-du",
+    "title": "Nhà phố Hòa Xuân",
+    "referrer_host": "google.com"
+  },
+  "object": {
+    "type": "listing",
+    "id": "listing-example-0001"
+  },
+  "attribution": {
+    "source": "google",
+    "medium": "organic",
+    "campaign": null,
+    "content": null,
+    "term": null
+  },
+  "device": {
+    "class": "mobile",
+    "browser_family": "chrome",
+    "os_family": "android"
+  },
+  "metadata": {
+    "action_position": "sticky_bar"
+  }
+}

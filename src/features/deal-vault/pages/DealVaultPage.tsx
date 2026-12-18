@@ -43,11 +43,12 @@ const btnPrimary =
   'inline-flex items-center gap-1 rounded-lg bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-40';
 
 const SERVICES = [
-  { value: 'bds', label: 'BĐS' },
   { value: 'houseandlife', label: 'House & Life' },
+  { value: 'bds', label: 'BĐS' },
   { value: 'varena', label: 'V-Arena' },
-  { value: 'farm', label: 'Nông Sản Xanh' },
   { value: 'iqkids', label: 'IQ Kids' },
+  { value: 'nongsan', label: 'Nông Sản Xanh' },
+  { value: 'giaitri', label: 'Giải trí' },
 ];
 
 const SHOP_TYPES = [

@@ -193,10 +193,12 @@ export default function App() {
     }
     const labels: Record<string, string> = {
       dashboard: 'Tổng quan dịch vụ',
+      'service-houseandlife': 'House & Life',
       'service-bds': 'BĐS',
       'service-varena': 'V-Arena',
-      'service-farm': 'Nông Sản Xanh',
       'service-iqkids': 'IQ Kids',
+      'service-nongsan': 'Nông Sản Xanh',
+      'service-giaitri': 'Giải trí',
       'service-reports': 'Báo cáo dịch vụ',
       'content-plan': 'Kế hoạch 14 ngày',
       'satellite-articles': 'Bài vệ tinh',

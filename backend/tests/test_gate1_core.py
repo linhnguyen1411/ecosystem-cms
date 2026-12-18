@@ -163,7 +163,8 @@ def test_site_products_crud_rbac_validation_public_and_audit(client, db_session,
         "analytics",
         "varena",
         "iqkids",
-        "farm",
+        "nongsan",
+        "giaitri",
     ]
     statuses = {item["key"]: item["status"] for item in module_data["modules"]}
     assert statuses["core"] == "active"
@@ -436,9 +437,32 @@ def test_alembic_upgrade_and_downgrade_on_sqlite(tmp_path):
     conn = sqlite3.connect(db_file)
     try:
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert {"users", "site_products", "affiliate_links", "audit_logs", "properties", "events"} <= tables
+        assert {
+            "users",
+            "site_products",
+            "affiliate_links",
+            "audit_logs",
+            "properties",
+            "events",
+            "service_site_keys",
+            "hlcp_nonces",
+            "service_manifests",
+            "service_health_samples",
+            "hlcp_rollups",
+        } <= tables
+        event_columns = {row[1] for row in conn.execute("PRAGMA table_info(events)")}
+        assert {
+            "event_id",
+            "received_at",
+            "event_source",
+            "environment",
+            "clock_skew",
+            "is_internal",
+            "is_smoke",
+            "payload_hash",
+        } <= event_columns
         version = conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-        assert version == "0001_baseline"
+        assert version == "0003_hlcp_ingestion"
     finally:
         conn.close()
 
@@ -471,7 +495,7 @@ def test_seed_dev_refuses_production_and_is_idempotent_on_dev_sqlite(tmp_path):
     assert first.returncode == 0, first.stderr + first.stdout
     assert "admin=tao_moi" in first.stdout
     assert "SeedStrongPass123!" not in first.stdout
-    assert "site_products_tao_moi=4" in first.stdout
+    assert "site_products_tao_moi=6" in first.stdout
 
     second = _run_python(["-m", "scripts.seed_dev"], {**base_env, "ENV": "development"})
     assert second.returncode == 0, second.stderr + second.stdout
@@ -480,10 +504,14 @@ def test_seed_dev_refuses_production_and_is_idempotent_on_dev_sqlite(tmp_path):
 
     conn = sqlite3.connect(db_file)
     try:
-        assert conn.execute("SELECT COUNT(*) FROM site_products").fetchone()[0] == 4
+        assert conn.execute("SELECT COUNT(*) FROM site_products").fetchone()[0] == 6
         statuses = dict(conn.execute("SELECT key, status FROM site_products").fetchall())
+        assert statuses["houseandlife"] == "active"
         assert statuses["bds"] == "active"
         assert statuses["varena"] == "planned"
+        assert statuses["nongsan"] == "planned"
+        assert statuses["giaitri"] == "planned"
+        assert "farm" not in statuses and "game" not in statuses
         assert conn.execute("SELECT COUNT(*) FROM affiliate_links").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM events WHERE event_type='affiliate_click'").fetchone()[0] == 1
         email, password_hash = conn.execute(

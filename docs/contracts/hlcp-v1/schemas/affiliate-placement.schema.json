@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://houseandlife.vn/docs/contracts/hlcp-v1/schemas/affiliate-placement.schema.json",
+  "title": "HLCP/1 affiliate placement payload",
+  "description": "Payload placement do CMS trả về cho vệ tinh; vệ tinh không hard-code deal và vẫn chạy bình thường khi CMS offline hoặc placement rỗng/tắt.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "placement_code",
+    "service_key",
+    "cart_id",
+    "data_state",
+    "items",
+    "disclosure",
+    "updated_at"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "hlcp/1"
+    },
+    "placement_code": {
+      "type": "string",
+      "pattern": "^(houseandlife|bds|varena|iqkids|nongsan|giaitri):[a-z0-9-]{2,40}$"
+    },
+    "service_key": {
+      "$ref": "#/$defs/service_key"
+    },
+    "cart_id": {
+      "type": ["string", "null"]
+    },
+    "data_state": {
+      "enum": ["real", "empty", "demo"]
+    },
+    "disclosure": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["product_id", "name", "click_url", "in_stock"],
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "shop_name": {
+            "type": ["string", "null"],
+            "maxLength": 200
+          },
+          "price_vnd": {
+            "type": ["integer", "null"],
+            "minimum": 0
+          },
+          "original_price_vnd": {
+            "type": ["integer", "null"],
+            "minimum": 0
+          },
+          "image_url": {
+            "type": ["string", "null"],
+            "maxLength": 1000
+          },
+          "click_url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Đường dẫn bấm qua CMS (/go/deal/{deal_id}?placement=...) rồi CMS mới chuyển hướng nhà bán."
+          },
+          "in_stock": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "service_key": {
+      "enum": ["houseandlife", "bds", "varena", "iqkids", "nongsan", "giaitri"]
+    }
+  }
+}

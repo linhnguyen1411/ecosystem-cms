@@ -105,7 +105,7 @@ DEFAULT_ITEMS = [
     ),
     _item(
         "cp-05",
-        "farm",
+        "nongsan",
         5,
         "Trang sản phẩm theo mùa + danh sách chờ giao nhận",
         "waitlist",
@@ -153,7 +153,7 @@ DEFAULT_ITEMS = [
     ),
     _item(
         "cp-10",
-        "farm",
+        "nongsan",
         10,
         "Chi phí sinh hoạt và đi chợ cho gia đình mới chuyển nhà",
         "article",

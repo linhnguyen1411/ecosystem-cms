@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://houseandlife.vn/docs/contracts/hlcp-v1/schemas/health.schema.json",
+  "title": "HLCP/1 health",
+  "description": "Response thống nhất cho GET /api/health của mỗi dịch vụ.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "service_key", "status", "version", "checked_at"],
+  "properties": {
+    "protocol": {
+      "const": "hlcp/1"
+    },
+    "service_key": {
+      "$ref": "#/$defs/service_key"
+    },
+    "status": {
+      "enum": ["ok", "degraded", "down"]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "checked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dependencies": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,31}$"
+      },
+      "additionalProperties": {
+        "enum": ["ok", "degraded", "down", "not_connected"]
+      }
+    }
+  },
+  "$defs": {
+    "service_key": {
+      "enum": ["houseandlife", "bds", "varena", "iqkids", "nongsan", "giaitri"]
+    }
+  }
+}

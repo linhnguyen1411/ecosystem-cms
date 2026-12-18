@@ -1,0 +1,38 @@
+{
+  "protocol": "hlcp/1",
+  "event_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c08",
+  "service_key": "varena",
+  "environment": "production",
+  "event_name": "affiliate_click",
+  "event_source": "server",
+  "occurred_at": "2026-12-17T21:40:00+07:00",
+  "anonymous_id": "anon-varena-example-0002",
+  "session_id": "sess-varena-example-0002",
+  "page": {
+    "host": "v-arena.houseandlife.vn",
+    "path": "/",
+    "title": "V-Arena",
+    "referrer_host": null
+  },
+  "object": {
+    "type": "deal",
+    "id": "deal-example-0001"
+  },
+  "attribution": {
+    "source": null,
+    "medium": null,
+    "campaign": null,
+    "content": null,
+    "term": null
+  },
+  "device": {
+    "class": "desktop",
+    "browser_family": "chrome",
+    "os_family": "windows"
+  },
+  "metadata": {
+    "placement_code": "varena:trang-chinh",
+    "cart_id": "cart-example-0001",
+    "product_id": "product-example-0001"
+  }
+}

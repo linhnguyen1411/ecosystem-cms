@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from ..models import AffiliateLink, AffiliateProduct, AnalyticsEvent
@@ -31,6 +31,8 @@ from .analytics import (
 )
 from .common import VN_TZ, saigon_iso, saigon_now_iso
 from .content_plan import get_content_plan, plan_summary
+from .hlcp_registry import latest_hlcp_health, manifest_status
+from .hlcp_summary import summary_reconciliation, summary_snapshot
 from .json_store import get_json_setting, set_json_setting
 from .reports import _parse_period
 from .services_registry import SERVICE_KEYS, get_service, list_services, normalize_service_key
@@ -88,11 +90,14 @@ def _new_bucket() -> dict:
         "real_events": 0,
         "sample_events": 0,
         "smoke_events": 0,
+        "staging_events": 0,
         "excluded_events": 0,
         "sample_views": 0,
         "smoke_views": 0,
+        "staging_views": 0,
         "sample_actions": 0,
         "smoke_actions": 0,
+        "staging_actions": 0,
     }
 
 
@@ -131,25 +136,51 @@ def _bump(bucket: dict, event: AnalyticsEvent) -> None:
 
 def _finalize(bucket: dict, *, visitors: int | None = None) -> dict:
     result = dict(bucket)
-    result["excluded_events"] = result.get("sample_events", 0) + result.get("smoke_events", 0)
+    result["excluded_events"] = (
+        result.get("sample_events", 0)
+        + result.get("smoke_events", 0)
+        + result.get("staging_events", 0)
+    )
     result["data_status"] = "real" if result.get("real_events", 0) > 0 else "not_connected"
+    result["data_sources"] = {
+        "real": result.get("real_events", 0),
+        "demo": result.get("sample_events", 0),
+        "smoke": result.get("smoke_events", 0),
+        "staging": result.get("staging_events", 0),
+        "not_connected": result.get("real_events", 0) == 0,
+    }
     if visitors is not None:
         result["visitors"] = visitors
     return result
 
 
-def _data_note(real_events: int, smoke_events: int, sample_events: int) -> str:
+def _data_note(real_events: int, smoke_events: int, sample_events: int, staging_events: int = 0) -> str:
     if real_events > 0:
-        if smoke_events or sample_events:
+        if smoke_events or sample_events or staging_events:
+            parts = []
+            if smoke_events:
+                parts.append(f"{smoke_events} sự kiện smoke/kiểm thử")
+            if sample_events:
+                parts.append(f"{sample_events} sự kiện mẫu")
+            if staging_events:
+                parts.append(f"{staging_events} sự kiện staging")
             return (
-                f"Có {real_events} sự kiện thật trong kỳ; đã tách riêng {smoke_events} sự kiện "
-                f"smoke/kiểm thử và {sample_events} sự kiện mẫu, không cộng vào KPI/kênh/click affiliate."
+                f"Có {real_events} sự kiện thật trong kỳ; đã tách riêng "
+                + ", ".join(parts)
+                + ", không cộng vào KPI/kênh/click affiliate."
             )
         return f"Có {real_events} sự kiện đo lường thật trong kỳ."
-    if smoke_events or sample_events:
+    if smoke_events or sample_events or staging_events:
+        parts = []
+        if smoke_events:
+            parts.append(f"{smoke_events} sự kiện smoke/kiểm thử")
+        if sample_events:
+            parts.append(f"{sample_events} sự kiện mẫu")
+        if staging_events:
+            parts.append(f"{staging_events} sự kiện staging")
         return (
             "Chưa có sự kiện thật trong kỳ (chưa nối dữ liệu); "
-            f"đã loại {smoke_events} sự kiện smoke/kiểm thử và {sample_events} sự kiện mẫu khỏi KPI."
+            f"đã loại {', '.join(parts)} khỏi KPI."
         )
     return "Chưa có sự kiện đo lường nào cho dịch vụ này trong kỳ (chưa nối dữ liệu)."
 
@@ -166,8 +197,12 @@ def _saigon_date(value):
     return value.astimezone(VN_TZ).date()
 
 
+def _event_time(event: AnalyticsEvent):
+    return event.received_at or event.occurred_at
+
+
 def _event_day(event: AnalyticsEvent):
-    return _saigon_date(event.occurred_at)
+    return _saigon_date(_event_time(event))
 
 
 def _content_ref(event: AnalyticsEvent) -> str | None:
@@ -214,13 +249,14 @@ def _cta_ref(event: AnalyticsEvent) -> str | None:
 
 
 def _query_events(db: Session, start, end, site_key: str | None = None) -> list[AnalyticsEvent]:
+    event_time = func.coalesce(AnalyticsEvent.received_at, AnalyticsEvent.occurred_at)
     query = db.query(AnalyticsEvent).filter(
-        AnalyticsEvent.occurred_at >= start,
-        AnalyticsEvent.occurred_at <= end,
+        event_time >= start,
+        event_time <= end,
     )
     if site_key and site_key != "all":
         query = query.filter(AnalyticsEvent.site_key == site_key)
-    return query.order_by(AnalyticsEvent.occurred_at.asc(), AnalyticsEvent.id.asc()).all()
+    return query.order_by(event_time.asc(), AnalyticsEvent.id.asc()).all()
 
 
 def _list_rows(mapping: dict[str, dict], key_name: str, *, limit: int | None = None, extra=None) -> list[dict]:
@@ -478,6 +514,7 @@ def _click_stats() -> dict:
         "real_clicks": 0,
         "sample_clicks": 0,
         "smoke_clicks": 0,
+        "staging_clicks": 0,
         "last_click_at": None,
     }
 
@@ -503,7 +540,7 @@ def _affiliate_section(db: Session, service_key: str, events: list[AnalyticsEven
         if provenance == "real":
             bucket["clicks"] += 1
             bucket["real_clicks"] += 1
-            bucket["last_click_at"] = saigon_iso(event.occurred_at)
+            bucket["last_click_at"] = saigon_iso(_event_time(event))
         else:
             bucket[f"{provenance}_clicks"] += 1
 
@@ -574,6 +611,7 @@ def _affiliate_section(db: Session, service_key: str, events: list[AnalyticsEven
         "total_clicks": sum(row["real_clicks"] for row in links_payload),
         "sample_clicks_total": sum(row["sample_clicks"] for row in links_payload),
         "smoke_clicks_total": sum(row["smoke_clicks"] for row in links_payload),
+        "staging_clicks_total": sum(row["staging_clicks"] for row in links_payload),
         "recorded_revenue_total": round(recorded_total, 2) if evidence_count else None,
         "recorded_revenue_currency": recorded_currency,
         "links_with_revenue_evidence": evidence_count,
@@ -638,6 +676,42 @@ def build_dashboard(
     plan = get_content_plan(db)
     affiliate = _affiliate_section(db, key, events)
     health = service_health(db, service, probe=probe)
+    hlcp_manifest = manifest_status(db, key)
+    hlcp_health = latest_hlcp_health(db, key)
+    summary = summary_snapshot(
+        db,
+        key,
+        service,
+        period_from=_saigon_date(start).isoformat(),
+        period_to=_saigon_date(end).isoformat(),
+    )
+    reconciliation = summary_reconciliation(totals_payload, summary)
+    summary_status = summary.get("status")
+    summary_state = summary.get("data_state")
+    if status == "not_connected" and summary_status in ("ok", "stale") and summary_state in ("real", "partial"):
+        status = summary_state
+    base_note = _data_note(
+        totals_payload["real_events"],
+        totals_payload["smoke_events"],
+        totals_payload["sample_events"],
+        totals_payload["staging_events"],
+    )
+    data_note = base_note
+    if summary_status not in ("not_configured", "not_connected"):
+        data_note = f"{base_note} {summary.get('note') or ''}".strip()
+    sources_payload = {
+        "cms_events": {
+            "source": "cms_events",
+            "source_label": "CMS events (hlcp/1 ingestion)",
+            "data_status": totals_payload["data_status"],
+            "events": totals_payload["events"],
+            "real_events": totals_payload["real_events"],
+            "views": totals_payload["views"],
+            "visitors": totals_payload.get("visitors"),
+            "affiliate_clicks": totals_payload["affiliate_clicks"],
+        },
+        "satellite_summary": summary,
+    }
 
     return {
         "service": service,
@@ -647,12 +721,16 @@ def build_dashboard(
             "days": max(1, (end.date() - start.date()).days),
         },
         "data_status": status,
-        "data_note": _data_note(
-            totals_payload["real_events"],
-            totals_payload["smoke_events"],
-            totals_payload["sample_events"],
-        ),
+        "data_sources": totals_payload.get("data_sources"),
+        "data_note": data_note,
         "totals": totals_payload,
+        "sources": sources_payload,
+        "reconciliation": reconciliation,
+        "hlcp": {
+            "manifest": hlcp_manifest,
+            "health": hlcp_health,
+            "summary": summary,
+        },
         "by_event_type": [
             {"event_type": event_type, "count": count}
             for event_type, count in sorted(type_counts.items(), key=lambda pair: (-pair[1], pair[0]))
@@ -719,12 +797,16 @@ def build_overview(
                 "admin_url": admin_url,
                 "admin_enabled": admin_enabled,
                 "admin_ready": bool(admin_url and admin_enabled),
-                "connected": dashboard["data_status"] == "real",
+                "connected": dashboard["data_status"] in ("real", "partial"),
                 "service": service,
                 "data_status": dashboard["data_status"],
+                "data_sources": dashboard.get("data_sources"),
                 "data_note": dashboard["data_note"],
                 "totals": dashboard["totals"],
+                "sources": dashboard.get("sources"),
+                "reconciliation": dashboard.get("reconciliation"),
                 "health": dashboard["health"],
+                "hlcp": dashboard["hlcp"],
                 "content_plan_summary": dashboard["content_plan_summary"],
             }
         )
@@ -737,10 +819,12 @@ def build_overview(
             "days": max(1, (end.date() - start.date()).days),
         },
         "data_status": status,
+        "data_sources": totals_payload.get("data_sources"),
         "data_note": _data_note(
             totals_payload["real_events"],
             totals_payload["smoke_events"],
             totals_payload["sample_events"],
+            totals_payload["staging_events"],
         ),
         "totals": totals_payload,
         "services": service_cards,
@@ -841,10 +925,12 @@ def build_reports(
         "available_channels": available_channels,
         "definitions": dict(REPORT_DEFINITIONS),
         "data_status": status,
+        "data_sources": totals_payload.get("data_sources"),
         "data_note": _data_note(
             totals_payload["real_events"],
             totals_payload["smoke_events"],
             totals_payload["sample_events"],
+            totals_payload["staging_events"],
         ),
         "totals": totals_payload,
         "rows": rows,

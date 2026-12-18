@@ -153,8 +153,8 @@ def get_landing_service_urls() -> dict:
     return {
         "varena": _clean_url(_env("VARENA_PUBLIC_URL") or _env("HOUSE_AND_LIFE_VARENA_URL")),
         "iqkids": _clean_url(_env("IQKIDS_PUBLIC_URL") or _env("HOUSE_AND_LIFE_IQKIDS_URL")),
-        "farm": _clean_url(_env("NONGSAN_PUBLIC_URL") or _env("HOUSE_AND_LIFE_NONGSAN_URL")),
-        "game": _clean_url(_env("GAME_PUBLIC_URL") or _env("HOUSE_AND_LIFE_GAME_URL")),
+        "nongsan": _clean_url(_env("NONGSAN_PUBLIC_URL") or _env("HOUSE_AND_LIFE_NONGSAN_URL")),
+        "giaitri": _clean_url(_env("GIAITRI_PUBLIC_URL") or _env("HOUSE_AND_LIFE_GIAITRI_URL")),
     }
 
 

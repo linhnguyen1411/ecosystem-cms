@@ -10,9 +10,25 @@ from sqlalchemy.orm import Session
 from ..models import SiteProduct
 from ..responses import raise_error
 
-SERVICE_KEYS = ("bds", "varena", "farm", "iqkids")
+SERVICE_KEYS = ("houseandlife", "bds", "varena", "iqkids", "nongsan", "giaitri")
 
 DEFAULT_SERVICES = (
+    {
+        "key": "houseandlife",
+        "name": "House & Life",
+        "kind": "brand",
+        "status": "active",
+        "path": "/house-and-life",
+        "config": {
+            "path": "/house-and-life",
+            "features": {},
+            "public_url": "",
+            "admin_url": "",
+            "admin_enabled": False,
+            "hotline": "",
+            "notes": "",
+        },
+    },
     {
         "key": "bds",
         "name": "Bất động sản",
@@ -46,22 +62,6 @@ DEFAULT_SERVICES = (
         },
     },
     {
-        "key": "farm",
-        "name": "Nông Sản Xanh",
-        "kind": "satellite",
-        "status": "planned",
-        "path": "/farm",
-        "config": {
-            "path": "/farm",
-            "features": {},
-            "public_url": "",
-            "admin_url": "",
-            "admin_enabled": False,
-            "hotline": "",
-            "notes": "",
-        },
-    },
-    {
         "key": "iqkids",
         "name": "IQ Kids",
         "kind": "satellite",
@@ -77,11 +77,43 @@ DEFAULT_SERVICES = (
             "notes": "",
         },
     },
+    {
+        "key": "nongsan",
+        "name": "Nông Sản Xanh",
+        "kind": "satellite",
+        "status": "planned",
+        "path": "/nongsan",
+        "config": {
+            "path": "/nongsan",
+            "features": {},
+            "public_url": "",
+            "admin_url": "",
+            "admin_enabled": False,
+            "hotline": "",
+            "notes": "",
+        },
+    },
+    {
+        "key": "giaitri",
+        "name": "Giải trí",
+        "kind": "satellite",
+        "status": "planned",
+        "path": "/giaitri",
+        "config": {
+            "path": "/giaitri",
+            "features": {},
+            "public_url": "",
+            "admin_url": "",
+            "admin_enabled": False,
+            "hotline": "",
+            "notes": "",
+        },
+    },
 )
 
 DEFAULT_SERVICE_MAP = {item["key"]: item for item in DEFAULT_SERVICES}
 SERVICE_KEY_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
-ALLOWED_KINDS = {"flagship", "satellite", "internal"}
+ALLOWED_KINDS = {"brand", "flagship", "satellite", "internal"}
 ALLOWED_STATUSES = {"active", "inactive", "planned"}
 
 

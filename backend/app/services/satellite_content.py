@@ -17,7 +17,7 @@ from ..responses import raise_error
 from .services_registry import get_service
 
 SATELLITE_DIR = Path(__file__).resolve().parents[3] / "content" / "satellite"
-SATELLITE_SERVICES = ("varena", "iqkids", "farm")
+SATELLITE_SERVICES = ("varena", "iqkids", "nongsan")
 APPROVAL_STATUSES = {"pending", "approved", "rejected"}
 APPROVAL_NOTE_DEFAULT = "Nháp chờ duyệt chính xác từng chữ; chưa xuất bản."
 ALLOWED_BDS_PATHS = (
@@ -114,7 +114,7 @@ def validate_article(article: dict, *, others: list[dict] | None = None) -> list
     errors: list[str] = []
     service_key = str(article.get("service_key") or "").strip()
     if service_key not in SATELLITE_SERVICES:
-        errors.append("service_key phải là một trong varena, iqkids, farm.")
+        errors.append("service_key phải là một trong varena, iqkids, nongsan.")
     slug = str(article.get("slug") or "").strip()
     if not SLUG_PATTERN.match(slug):
         errors.append("slug không hợp lệ.")

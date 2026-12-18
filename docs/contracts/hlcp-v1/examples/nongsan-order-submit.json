@@ -1,0 +1,38 @@
+{
+  "protocol": "hlcp/1",
+  "event_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c06",
+  "service_key": "nongsan",
+  "environment": "production",
+  "event_name": "order_submit",
+  "event_source": "server",
+  "occurred_at": "2026-12-17T21:25:00+07:00",
+  "anonymous_id": "anon-nongsan-example-0001",
+  "session_id": "sess-nongsan-example-0001",
+  "page": {
+    "host": "nongsan.houseandlife.vn",
+    "path": "/gio-hang/thanh-toan",
+    "title": "Thanh toán",
+    "referrer_host": "facebook.com"
+  },
+  "object": {
+    "type": "order",
+    "id": "order-example-0001"
+  },
+  "attribution": {
+    "source": "facebook",
+    "medium": "social",
+    "campaign": "nongsan-mua-vu-example",
+    "content": null,
+    "term": null
+  },
+  "device": {
+    "class": "mobile",
+    "browser_family": "chrome",
+    "os_family": "android"
+  },
+  "metadata": {
+    "item_count": 3,
+    "order_value_vnd": 285000,
+    "payment_method": "cod"
+  }
+}

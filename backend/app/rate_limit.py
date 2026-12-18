@@ -35,18 +35,19 @@ class FixedWindowLimiter:
         with self._lock:
             self._entries.clear()
 
-    def allow(self, key: str, now: float | None = None) -> tuple[bool, int, int]:
+    def allow(self, key: str, now: float | None = None, cost: int = 1) -> tuple[bool, int, int]:
         """Return (allowed, remaining, retry_after_seconds)."""
         current = time.time() if now is None else now
+        amount = max(1, int(cost or 1))
         with self._lock:
             start, count = self._entries.get(key, (current, 0))
             if current - start >= self.window_seconds:
                 start, count = current, 0
-            if count >= self.limit:
+            if count + amount > self.limit:
                 self._entries[key] = (start, count)
                 retry_after = max(1, math.ceil(self.window_seconds - (current - start)))
-                return False, 0, retry_after
-            count += 1
+                return False, max(0, self.limit - count), retry_after
+            count += amount
             self._entries[key] = (start, count)
             if len(self._entries) > 20000:
                 self._prune(current)
@@ -70,6 +71,10 @@ public_chat_send_limiter = FixedWindowLimiter(30, 60)
 public_chat_history_limiter = FixedWindowLimiter(120, 60)
 house_lead_form_limiter = FixedWindowLimiter(6, 600)
 life_registration_limiter = FixedWindowLimiter(12, 600)
+hlcp_browser_ip_limiter = FixedWindowLimiter(120, 60)
+hlcp_browser_event_limiter = FixedWindowLimiter(600, 60)
+hlcp_server_event_limiter = FixedWindowLimiter(600, 60)
+hlcp_delivery_ip_limiter = FixedWindowLimiter(120, 60)
 
 _ALL_LIMITERS = (
     login_ip_prod_limiter,
@@ -80,6 +85,10 @@ _ALL_LIMITERS = (
     public_chat_history_limiter,
     house_lead_form_limiter,
     life_registration_limiter,
+    hlcp_browser_ip_limiter,
+    hlcp_browser_event_limiter,
+    hlcp_server_event_limiter,
+    hlcp_delivery_ip_limiter,
 )
 
 

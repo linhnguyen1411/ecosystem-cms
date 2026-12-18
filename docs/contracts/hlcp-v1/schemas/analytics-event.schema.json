@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://houseandlife.vn/docs/contracts/hlcp-v1/schemas/analytics-event.schema.json",
+  "title": "HLCP/1 analytics event envelope",
+  "description": "Envelope duy nhất cho mọi sự kiện gửi lên CMS Event Ingestion API. Sự kiện mới bắt buộc có event_id; sự kiện cũ trong DB thiếu event_id được để trống, không bịa lịch sử.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "event_id",
+    "service_key",
+    "environment",
+    "event_name",
+    "event_source",
+    "occurred_at"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "hlcp/1"
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "UUID v4, khóa chống trùng/idempotency cho event mới."
+    },
+    "service_key": {
+      "$ref": "#/$defs/service_key"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "event_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,63}$",
+      "description": "snake_case, thuộc docs/registries/event-catalog.md và được khai báo trong manifest."
+    },
+    "event_source": {
+      "enum": ["browser", "server"],
+      "description": "Sự kiện quan trọng (đăng ký, gửi form, tạo câu lạc bộ, ghi trận, đặt hàng) phải gửi từ server bằng HMAC."
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Thời điểm sự kiện xảy ra ở thiết bị/vệ tinh (ISO-8601 có múi giờ). CMS ghi received_at riêng và gắn cờ nếu lệch quá 5 phút."
+    },
+    "anonymous_id": {
+      "type": ["string", "null"],
+      "maxLength": 128,
+      "description": "Mã ẩn danh ổn định theo trình duyệt/thiết bị; không phải PII."
+    },
+    "session_id": {
+      "type": ["string", "null"],
+      "maxLength": 128
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "host": {
+          "type": ["string", "null"],
+          "maxLength": 255,
+          "description": "Host hiện tại (ví dụ bdsnamdanang.vn). Host cũ bdsdanang.site chỉ là host, không phải kênh."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "title": {
+          "type": ["string", "null"],
+          "maxLength": 300
+        },
+        "referrer_host": {
+          "type": ["string", "null"],
+          "maxLength": 255
+        }
+      }
+    },
+    "object": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z][a-z0-9_]{1,31}$",
+          "description": "object_type thuộc docs/registries/object-types.md."
+        },
+        "id": {
+          "type": ["string", "null"],
+          "maxLength": 128,
+          "description": "Mã đối tượng phía vệ tinh; không chứa PII."
+        }
+      }
+    },
+    "attribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": ["string", "null"],
+          "maxLength": 120
+        },
+        "medium": {
+          "type": ["string", "null"],
+          "maxLength": 120
+        },
+        "campaign": {
+          "type": ["string", "null"],
+          "maxLength": 200
+        },
+        "content": {
+          "type": ["string", "null"],
+          "maxLength": 200
+        },
+        "term": {
+          "type": ["string", "null"],
+          "maxLength": 200
+        }
+      },
+      "description": "source/medium/campaign/content/term tách riêng khỏi host và referrer_host."
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "enum": ["desktop", "mobile", "tablet", "other", "unknown"]
+        },
+        "browser_family": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        },
+        "os_family": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "maxProperties": 40,
+      "description": "Chỉ dữ liệu tổng hợp/phân tích đã đăng ký trong event-catalog. Cấm tên, số điện thoại, email, CCCD, địa chỉ chi tiết, nội dung tin nhắn, dữ liệu trẻ em.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+        "type": ["string", "number", "boolean", "null"]
+      }
+    }
+  },
+  "$defs": {
+    "service_key": {
+      "enum": ["houseandlife", "bds", "varena", "iqkids", "nongsan", "giaitri"]
+    },
+    "environment": {
+      "enum": ["production", "staging", "development", "test"]
+    }
+  }
+}

@@ -18,7 +18,7 @@ depends_on = None
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1]
 PG_SQL_FILES = ("0001_init.sql", "0002_chat.sql", "0003_ai.sql")
-SCHEMAS = ("analytics", "bds", "core", "farm", "iqkids", "varena")
+SCHEMAS = ("analytics", "bds", "core", "giaitri", "iqkids", "nongsan", "varena")
 
 
 def _split_statements(sql: str) -> list[str]:
@@ -47,7 +47,7 @@ def upgrade() -> None:
             sql_text = (MIGRATIONS_DIR / filename).read_text(encoding="utf-8")
             for statement in _split_statements(sql_text):
                 op.execute(statement)
-        for schema in ("varena", "iqkids", "farm"):
+        for schema in ("varena", "iqkids", "nongsan", "giaitri"):
             op.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
     else:
         from app.models import Base

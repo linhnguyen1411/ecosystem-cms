@@ -1,10 +1,12 @@
 /** Tab ↔ path maps for the shared service CMS. */
 
 export const SERVICE_TAB_TO_PATH: Record<string, string> = {
+  'service-houseandlife': '/admin/services/houseandlife',
   'service-bds': '/admin/services/bds',
   'service-varena': '/admin/services/varena',
-  'service-farm': '/admin/services/farm',
   'service-iqkids': '/admin/services/iqkids',
+  'service-nongsan': '/admin/services/nongsan',
+  'service-giaitri': '/admin/services/giaitri',
 };
 
 export const SERVICE_PATH_TO_TAB: Record<string, string> = Object.fromEntries(

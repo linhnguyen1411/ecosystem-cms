@@ -155,13 +155,20 @@ def _is_test_host(value: str) -> bool:
 
 
 def event_provenance(event: AnalyticsEvent) -> str:
-    """Phân loại real / sample / smoke — chỉ 'real' được tính vào KPI."""
+    """Phân loại real / sample / smoke / staging — chỉ 'real' được tính vào KPI."""
     metadata = event.meta if isinstance(event.meta, dict) else {}
     if metadata.get("seeded") is True or metadata.get("sample") is True:
         return "sample"
     path = str(event.page_path or metadata.get("landing_page") or "").strip().lower()
     if path.startswith("/mau-staging"):
         return "sample"
+    environment = str(getattr(event, "environment", None) or "").strip().lower()
+    if environment and environment != "production":
+        return "staging"
+    if getattr(event, "is_smoke", None) is True:
+        return "smoke"
+    if getattr(event, "is_internal", None) is True:
+        return "staging"
     values = [
         event.session_id,
         event.visitor_id,

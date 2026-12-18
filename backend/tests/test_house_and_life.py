@@ -1,10 +1,14 @@
 import json
+import re
 from datetime import timedelta
 
 from app.models import AnalyticsEvent, HouseAndLifeRegistration, Lead, utcnow
 from app.services import house_and_life as hol
 
 from .conftest import auth_headers, make_user
+
+HOUSE_URL = "https://bdsnamdanang.vn"
+PRICE_ARTICLE_URL = "https://bdsnamdanang.vn/tin-tuc/gia-dat-nam-hoa-xuan-ngan-sach-3-5-4-ty"
 
 
 def _iso(dt):
@@ -34,69 +38,325 @@ def _deal_item(product_id="p1", shop_id="s1", **overrides):
     return base
 
 
+def _forbidden_hits(html: str) -> list[str]:
+    forbidden = (
+        "staging",
+        "bản nháp",
+        "chờ duyệt",
+        "form test",
+        "chưa nối",
+        "crm",
+        "smoke",
+        "mock",
+        "demo",
+        "dữ liệu mẫu",
+        "landing",
+        "preview",
+        "điều phối",
+        "vệ tinh",
+        "phiên bản công thức",
+    )
+    lowered = html.lower()
+    hits = [word for word in forbidden if word in lowered]
+    if re.search(r"(?<![a-z])utm(?![a-z])", lowered):
+        hits.append("utm")
+    return hits
+
+
 def test_landing_ssr_seo_content_and_preview_vs_production(client):
     res = client.get("/house-and-life")
     assert res.status_code == 200, res.text
     html = res.text
     assert "{{" not in html
+    assert _forbidden_hits(html) == []
     assert "<title>House &amp; Life" in html or "<title>House & Life" in html
+    assert "Nhà đất Nam Đà Nẵng &amp; tiện ích gia đình" in html
     assert 'name="description"' in html
+    assert "tiện ích gia đình" in html
     assert 'name="robots" content="noindex,nofollow"' in html
     assert 'rel="canonical" href="http://testserver/house-and-life"' in html
     assert "application/ld+json" in html
     assert '"@type": "Organization"' in html and '"@type": "WebSite"' in html
-    assert "More than living." in html
-    assert "Kiến tạo giá trị sống, từ ngôi nhà đến cuộc sống mỗi ngày." in html
-    assert "Vững tâm an cư, kiến tạo tương lai." in html
-    assert "House &amp; Life giúp bạn tìm nhà đất Nam Đà Nẵng" in html
-    # Two doors, House first.
-    assert html.index("Tìm nơi ở phù hợp") < html.index("Sống tốt trong ngôi nhà đó")
-    # House links carry UTM source/content and point at configured BĐS URL.
-    assert "https://bdsnamdanang.vn?utm_source=houseandlife" in html
-    assert "utm_content=hero_xem_nha_dat" in html
-    assert "/nam-hoa-xuan/gia-dat?" in html
-    # Four journey stages and 3 utilities.
-    for stage in ("Chuẩn bị mua nhà", "Chọn khu vực", "Chuyển vào nhà mới", "Sống cùng gia đình"):
-        assert stage in html
-    for tool in ("loan", "transfer-tax", "price-per-m2"):
-        assert f'data-tool="{tool}"' in html
-        assert f'data-result-for="{tool}"' in html
-    assert "Giả định &amp; ngày cập nhật" in html
-    assert "Cập nhật giả định:" in html
-    assert "Xem giá đất Nam Hòa Xuân" in html
-    # Life services honest statuses; no fabricated game list.
+    assert '"logo": "http://testserver/house-and-life/assets/favicon-192.png"' in html
+    assert html.count("<h1") == 1
+    assert "House &amp; Life" in html
+    assert 'href="/house-and-life/assets/favicon.ico"' in html
+    assert 'href="/house-and-life/assets/favicon-32.png"' in html
+    assert 'href="/house-and-life/assets/favicon-192.png"' in html
+    assert 'href="/house-and-life/assets/apple-touch-icon.png"' in html
+    assert 'rel="apple-touch-icon"' in html
+    assert html.count('src="/house-and-life/assets/logo-hol.webp"') == 2
+    assert "House &amp; Life — More than living." in html
+
+    # Header: brand, five anchors, one hotline/Zalo pair, House CTA.
+    for anchor in ("#house", "#tien-ich", "#life", "#giai-tri", "#kien-thuc"):
+        assert f'href="{anchor}"' in html
+    for label in ("House · Nhà đất", "Tiện ích", "Life · Gia đình", "Giải trí", "Kiến thức"):
+        assert label in html
+    assert f'href="{HOUSE_URL}"' in html
+    assert 'href="tel:+84947924343"' in html
+    assert "0947 92 43 43" in html
+    assert "https://zalo.me/0947924343" in html
+    assert "Tìm nhà đất" in html
+
+    # Hero: exact copy, single H1 with italic terra phrase, checks, photo.
+    assert 'Tìm đúng ngôi nhà. Sống trọn <em class="hl-italic">mỗi ngày.</em>' in html
+    assert (
+        "Kiến tạo giá trị sống, từ ngôi nhà đến cuộc sống mỗi ngày. House giúp gia đình bạn chọn nhà đất "
+        "Nam Đà Nẵng với thông tin rõ ràng; Life đồng hành sau ngày về nhà mới — học tập, thể thao, bữa ăn và "
+        "những phút thư giãn."
+    ) in html
+    for line in (
+        "Trọng tâm Nam Hòa Xuân — đất nền, nhà phố cho gia đình mua ở thật.",
+        "Giá và pháp lý kiểm chứng trước khi giới thiệu, không đăng lại tin cũ.",
+        "Tư vấn theo ngân sách thật — tính vay, thuế phí ngay trên trang này.",
+    ):
+        assert line in html
+    assert "hero-home.webp" in html
+    assert 'alt="Nhà phố hiện đại' in html
+    assert "“Vững tâm an cư, kiến tạo tương lai.”" in html
+
+    # Quick find panel.
+    assert 'Bạn đang tìm <em class="hl-italic">nhà ở đâu?</em>' in html
+    assert "Chọn nhanh ba tiêu chí, chúng tôi đưa bạn tới đúng nơi xem tin." in html
+    for sel_id in ("qf-area", "qf-budget", "qf-type"):
+        assert f'id="{sel_id}"' in html
+    for option in (
+        "Nam Hòa Xuân",
+        "Hòa Xuân",
+        "Hòa Quý",
+        "Nam Đà Nẵng",
+        "Chưa cố định khu vực",
+        "Dưới 3,5 tỷ",
+        "3,5 – 4 tỷ",
+        "4 – 6 tỷ",
+        "Trên 6 tỷ",
+        "Chưa cố định ngân sách",
+        "Đất nền",
+        "Nhà phố",
+        "Căn hộ",
+        "Đất hoặc nhà đều được",
+    ):
+        assert option in html
+    assert '<option value="3,5 – 4 tỷ" selected>3,5 – 4 tỷ</option>' in html
+    assert "Tìm theo tiêu chí" in html
+    assert 'id="qf-result" hidden' in html
+    assert "Sao chép tiêu chí" in html
+    assert "Gửi qua Zalo" in html
+    assert "Xem tin tại bdsnamdanang.vn →" in html
+
+    # Trust strip.
+    for title in (
+        "Kiểm chứng trước khi giới thiệu",
+        "Hiểu rõ khu vực mình bán",
+        "Tính trước, quyết định sau",
+        "Một đầu mối liên hệ",
+    ):
+        assert title in html
+    assert "Gọi hoặc nhắn Zalo 0947 92 43 43 cho cả nhu cầu House và Life." in html
+
+    # House section.
+    assert 'id="house"' in html
+    assert "House · Bất động sản" in html
+    assert 'Ngôi nhà đúng bắt đầu từ <em class="hl-italic-light">thông tin đúng</em>' in html
+    assert "Xem nhà đất đang bán →" in html
+    assert "Gọi 0947 92 43 43" in html
+    for row in (
+        "01",
+        "Đất nền Nam Hòa Xuân",
+        "02",
+        "Nhà phố Nam Đà Nẵng",
+        "03",
+        "Giá đất Nam Hòa Xuân 3,5–4 tỷ",
+        "04",
+        "Ký gửi bán nhà đất",
+    ):
+        assert row in html
+    assert f'href="{PRICE_ARTICLE_URL}"' in html
+    assert 'href="#lien-he"' in html
+    assert "Toàn bộ tin đăng, dữ liệu giá và kiến thức pháp lý nằm tại bdsnamdanang.vn." in html
+
+    # Utilities: three tabs, exact default outputs, assumptions, no server-rendered form spam.
+    assert "Tiện ích dùng ngay" in html
+    assert 'Tính trước, <em class="hl-italic">vững tâm</em> sau' in html
+    assert (
+        "Ví dụ: vay 2 tỷ đồng, lãi 8,5%/năm trong 20 năm — mỗi tháng khoảng 17.356.465 đồng, "
+        "tổng lãi ước tính hơn 2,16 tỷ đồng."
+    ) in html
+    assert "Đọc phân tích giá đất Nam Hòa Xuân ngân sách 3,5–4 tỷ →" in html
+    assert 'role="tablist"' in html and 'role="tab"' in html and 'role="tabpanel"' in html
+    for tab_id, label in (
+        ("tab-loan", "Lãi vay mua nhà"),
+        ("tab-tax", "Thuế phí sang tên"),
+        ("tab-ppm", "Giá theo m²"),
+    ):
+        assert f'id="{tab_id}"' in html
+        assert label in html
+    for value in (
+        "17.356.465 đ/tháng",
+        "2.165.551.520 đ",
+        "4.165.551.520 đ",
+        "87,5 triệu",
+        "17.500.000 đ",
+        "70.000.000 đ",
+        "35 triệu/m²",
+    ):
+        assert value in html
+    assert 'id="loan-amount"' in html and 'value="2000"' in html
+    assert 'id="loan-rate"' in html and 'value="8.5"' in html
+    assert 'id="loan-term"' in html and 'value="20"' in html
+    assert 'id="tax-price"' in html and 'value="3500"' in html
+    assert 'id="ppm-price"' in html and 'value="3500"' in html
+    assert 'id="ppm-area"' in html and 'value="100"' in html
+    assert 'id="loan-guidance" hidden' in html
+    assert 'id="tax-guidance" hidden' in html
+    assert 'id="ppm-guidance" hidden' in html
+    assert "Giả định: lãi suất cố định trong suốt thời hạn vay" in html
+    assert "Giả định: giá chuyển nhượng theo hợp đồng làm căn cứ tính thuế phí" in html
+    assert "Giả định: giá bán và diện tích bạn nhập là đúng thực tế" in html
+
+    # Life services: V-Arena is live, remaining three are upcoming plain text.
+    assert 'id="life"' in html
+    assert "Life · Tiện ích gia đình" in html
+    assert 'Sau cánh cửa nhà, <em class="hl-italic">cuộc sống bắt đầu</em>' in html
+    assert (
+        "V-Arena đã chính thức ra mắt. IQ Kids, Nông Sản Xanh và Giải trí đang được chuẩn bị ra mắt"
+    ) in html
     for name in ("V-Arena", "IQ Kids", "Nông Sản Xanh", "Giải trí"):
         assert name in html
-    assert "Đang chuẩn bị" in html
-    assert "Sắp mở" in html
-    assert "Sàn game đang chuẩn bị" in html
-    assert "Chưa có game nào được phát hành" in html
+    assert html.count('<span class="life-badge">Sắp ra mắt</span>') == 2
+    assert '<span class="life-badge">Đang hoạt động</span>' in html
+    assert html.count('<span class="life-badge">Đang hoạt động</span>') == 1
+    assert "Học mà chơi" in html
+    assert "không gian giáo dục riêng biệt" in html
+    assert html.count('href="https://v-arena.houseandlife.vn"') == 3
+    assert (
+        'Địa chỉ: <a href="https://v-arena.houseandlife.vn" target="_blank" rel="noopener" '
+        'data-hol-event="cta_click" data-cta-location="life_varena">v-arena.houseandlife.vn ↗</a>'
+    ) in html
+    assert "Khám phá V-Arena ↗" in html
+    assert "varena.houseandlife.vn" not in html.replace("v-arena.houseandlife.vn", "")
+    for domain in (
+        "iqkids.houseandlife.vn",
+        "nongsan.houseandlife.vn",
+        "game.houseandlife.vn",
+    ):
+        assert f"Sắp ra mắt tại: <span>{domain}</span>" in html
+        assert f'href="https://{domain}"' not in html
+        assert f'href="http://{domain}"' not in html
+    assert html.count("data-life-signup=") == 3
+    assert "Chơi thử ngay ↓" in html
+    assert "farm-market.webp" in html and "iqkids-study.webp" in html and "varena-badminton.webp" in html
+    assert "family-living.webp" in html
+
+    # Games playground (self-contained, no iframe or fake catalog).
+    assert 'id="giai-tri"' in html
+    assert "Life · Góc giải trí" in html
+    assert 'Ba trò chơi nhẹ, <em class="hl-italic-gold">chơi ngay tại đây</em>' in html
+    assert "không cài đặt, không đăng ký, không nạp tiền" in html
+    for tab_id in ("game-tab-memory", "game-tab-stars", "game-tab-reflex"):
+        assert f'id="{tab_id}"' in html
+    for panel_id in ("game-panel-memory", "game-panel-stars", "game-panel-reflex"):
+        assert f'id="{panel_id}"' in html
+    assert 'id="memory-grid"' in html and 'id="stars-grid"' in html and 'id="reflex-pad"' in html
+    assert "Chơi lại, xáo thẻ mới" in html
+    assert "Bắt đầu chơi" in html
+    assert "Nhận tin khi Giải trí ra mắt" in html
+    assert 'data-play-game' not in html and "<iframe" not in html
+
+    # Knowledge by journey stage: one live article, three "Sắp xuất bản".
+    assert "Kiến thức theo hành trình" in html
+    assert 'Đọc đúng bài, <em class="hl-italic">đúng chặng bạn đang ở</em>' in html
+    assert html.count("Sắp xuất bản") == 3
+    assert "Giá đất Nam Hòa Xuân với ngân sách 3,5–4 tỷ: mua được gì, cần tránh gì?" in html
+    assert "Đọc bài ↗" in html
+    assert "Chặng 1 · Chuẩn bị tài chính" in html
+    assert "Chặng 2 · Chọn nơi ở" in html
+    assert "Chặng 3 · Những ngày đầu" in html
+    assert "Chặng 4 · Sống cùng gia đình" in html
+
+    # Principles + service ecosystem map.
+    assert "Cam kết của chúng tôi" in html
+    assert (
+        '“Chúng tôi chỉ giới thiệu những gì <em class="hl-italic">đã được kiểm chứng</em>.”'
+    ) in html
+    for title in (
+        "Thông tin được kiểm chứng",
+        "Minh bạch nội dung hợp tác",
+        "Chất lượng trước số lượng",
+        "Đồng hành trọn vẹn",
+    ):
+        assert title in html
+    assert "houseandlife.vn — Hệ sinh thái dịch vụ House &amp; Life" in html
+    assert html.count("· Sắp ra mắt") == 3
+    assert "bdsnamdanang.vn ↗" in html
+    assert 'data-cta-location="domain_map">v-arena.houseandlife.vn ↗</a>' in html
+
+    # Contact: toggle + compose flow only, honest hint, no fake send.
+    assert 'id="lien-he"' in html
+    assert "Bắt đầu từ nhu cầu của bạn" in html
+    assert 'Một ngôi nhà mới, hay <em class="hl-italic-cream">cuộc sống tốt hơn</em> trong ngôi nhà đó?' in html
+    assert 'aria-pressed="true"' in html and 'aria-pressed="false"' in html
+    assert "Nhu cầu nhà đất" in html and "Nhu cầu Life" in html
+    for option in (
+        "Đất nền Nam Hòa Xuân",
+        "Nhà phố Nam Đà Nẵng",
+        "Căn hộ",
+        "Ký gửi bán nhà đất",
+        "Tư vấn pháp lý / vay mua nhà",
+    ):
+        assert option in html
+    assert 'autocomplete="name"' in html and 'autocomplete="tel"' in html
+    assert "Soạn nội dung gửi" in html
+    assert 'id="compose-result" hidden' in html
+    assert "trang không tự gửi thay bạn" in html
+    assert "Sao chép nội dung" in html and "Mở Zalo để gửi →" in html
+
+    # Footer + mobile action bar.
+    assert "More than living." in html
+    assert "Khám phá" in html and "Liên hệ" in html
+    assert (
+        "© House &amp; Life — houseandlife.vn · House: “Vững tâm an cư, kiến tạo tương lai” tại bdsnamdanang.vn"
+    ) in html
+    assert "Chính sách bảo mật · Điều khoản sử dụng · Nội dung giới thiệu đối tác luôn ghi nhãn" in html
+    assert 'class="mobile-bar"' in html
+    assert "Gọi ngay" in html and "Tìm nhà đất →" in html
+    assert "Chính sách bảo mật</a>" not in html
+
+    # Nothing fake, no legacy blocks, no internal wording.
+    assert 'id="hol-deals"' not in html
+    assert 'id="hol-deals"' not in html
+    assert "house-lead-form" not in html and "life-registration-form" not in html
+    for jargon in (
+        "Trang mẹ",
+        "điều hướng",
+        "Điều hướng",
+        "Đang hoàn thiện",
+        "sắp mở",
+        "mũi nhọn",
+        "Trạng thái thật",
+    ):
+        assert jargon not in html, jargon
+    assert "Sàn game" not in html
     assert "data-play-game" not in html
-    # Pending articles labeled, staging preview and empty deal block labeled.
-    assert "Bản nháp — chờ duyệt (staging)" in html
-    assert "Bản staging" in html
-    assert "Bản ghi test staging" in html
-    assert "Form test — chưa nối CRM BĐS" in html
-    assert 'data-placement="houseandlife:trang-chinh"' in html
-    assert "house-lead-form" in html and "life-registration-form" in html
     assert "text/html" in res.headers.get("content-type", "")
     assert res.headers.get("x-robots-tag") == "noindex, nofollow"
 
     prod = client.get("/house-and-life", headers={"host": "houseandlife.vn"})
     assert prod.status_code == 200
     phtml = prod.text
+    assert _forbidden_hits(phtml) == []
     assert 'name="robots" content="index,follow"' in phtml
     assert 'rel="canonical" href="http://houseandlife.vn/house-and-life"' in phtml
-    assert "class=\"preview-bar\"" not in phtml
+    assert 'class="preview-bar"' not in phtml
     assert "Bản ghi test staging" not in phtml
-    # Deal block hidden in production when there are no real deals.
     assert 'id="hol-deals"' not in phtml
     assert "bdsnamdanang.vn" in phtml
-    # No old BĐS test domain hard-coded in new public runtime HTML.
     assert "bdsdanang.site" not in phtml
 
 
-def test_config_api_assets_and_safety_routes(client):
+def test_config_api_assets_and_safety_routes(client, monkeypatch):
+    monkeypatch.setenv("VARENA_PUBLIC_URL", "https://v-arena.houseandlife.vn")
     cfg = client.get("/api/public/house-and-life/config")
     assert cfg.status_code == 200
     assert cfg.headers.get("cache-control") == "no-store"
@@ -111,23 +371,59 @@ def test_config_api_assets_and_safety_routes(client):
     assert loan["defaults"]["annual_interest_rate"] == 8.5
     assert loan["defaults"]["term_months"] == 240
     assert loan["assumptions"] and loan["updated_label"] != "—"
+    assert [u["description"] for u in data["utilities"]] == [
+        "Ước tính khoản trả hằng tháng khi vay mua nhà theo dư nợ giảm dần.",
+        "Ước tính lệ phí trước bạ và thuế thu nhập cá nhân khi mua nhà đất.",
+        "Ước tính giá mỗi m² từ giá bán và diện tích.",
+    ]
     services = {item["key"]: item for item in data["services"]}
-    assert services["game"]["status_label"] == "Sắp mở"
-    assert services["varena"]["status_label"] == "Đang chuẩn bị"
-    assert all(item["is_open"] is False for item in data["services"])
-    assert data["articles"] and all(item["pending"] is True for item in data["articles"])
+    varena = services["varena"]
+    assert varena["status_label"] == "Đang hoạt động" and varena["is_open"] is True
+    assert varena["href"] == "https://v-arena.houseandlife.vn" and varena["external"] is True
+    assert varena["cta"] == "Khám phá"
+    for key in ("iqkids", "nongsan", "giaitri"):
+        assert services[key]["status_label"] == "Sắp ra mắt"
+        assert services[key]["is_open"] is False
+        assert services[key]["href"] == ""
+    assert data["articles"] == []
     assert data["forms"]["house_crm_connected"] is False
     assert data["forms"]["house_test_mode"] is True
+    assert data["seo"]["robots"] == "noindex,nofollow"
+    assert "Nhà đất Nam Đà Nẵng" in data["seo"]["title"]
+    assert "tiện ích gia đình" in data["seo"]["title"]
+    assert "tiện ích gia đình" in data["seo"]["description"]
 
     css = client.get("/house-and-life/assets/styles.css")
     assert css.status_code == 200 and "text/css" in css.headers.get("content-type", "")
+    assert "--paper: #faf6ee" in css.text or "--paper:#faf6ee" in css.text
+    assert "prefers-reduced-motion" in css.text
+    assert ".mobile-bar" in css.text
     js = client.get("/house-and-life/assets/app.js")
     assert js.status_code == 200 and "javascript" in js.headers.get("content-type", "")
-    assert "house_and_life" in js.text or "__HOL_CONFIG__" in js.text
+    assert "__HOL_CONFIG__" in js.text
+    assert "memory-grid" in js.text and "stars-grid" in js.text and "reflex-pad" in js.text
+    fonts_css = client.get("/house-and-life/assets/fonts.css")
+    assert fonts_css.status_code == 200 and "@font-face" in fonts_css.text
+    font = client.get("/house-and-life/assets/fonts/playfair-500-normal-vietnamese.woff2")
+    assert font.status_code == 200 and len(font.content) > 1000
     img = client.get("/house-and-life/assets/hero-home.webp")
     assert img.status_code == 200
     assert img.headers.get("content-type") == "image/webp"
     assert "house-and-life/assets/hero-home.webp" in cfg.json()["data"]["seo"]["og_image"]
+    for name in ("family-living.webp", "varena-badminton.webp", "iqkids-study.webp", "farm-market.webp", "hero-home-640.webp", "logo-hol.webp"):
+        asset = client.get(f"/house-and-life/assets/{name}")
+        assert asset.status_code == 200, name
+        assert asset.headers.get("content-type") == "image/webp"
+    for name, ctype in (
+        ("favicon.ico", "image/x-icon"),
+        ("favicon-32.png", "image/png"),
+        ("favicon-192.png", "image/png"),
+        ("apple-touch-icon.png", "image/png"),
+    ):
+        icon = client.get(f"/house-and-life/assets/{name}")
+        assert icon.status_code == 200, name
+        assert icon.headers.get("content-type", "").startswith(ctype), (name, icon.headers.get("content-type"))
+        assert len(icon.content) > 500, name
 
     for bad in (
         "/house-and-life/assets/../../templates/house_and_life.html",
@@ -256,6 +552,11 @@ def test_forms_split_storage_validation_and_honest_modes(client, db_session, mon
     assert client.post("/api/public/house-and-life/house-lead", json=_house_payload(elapsed_ms=100)).status_code == 400
     assert client.post("/api/public/house-and-life/house-lead", json=_house_payload(phone="abc")).status_code == 400
     assert client.post("/api/public/house-and-life/life-registration", json=_life_payload(service_key="unknown")).status_code == 400
+    for old_key in ("farm", "game"):
+        assert client.post(
+            "/api/public/house-and-life/life-registration",
+            json=_life_payload(service_key=old_key),
+        ).status_code == 400
     assert client.post(
         "/api/public/house-and-life/life-registration",
         json=_life_payload(contact_channel="email", contact_value="not-an-email"),

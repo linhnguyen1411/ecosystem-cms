@@ -822,16 +822,27 @@ class AnalyticsEvent(Base):
         Index("ix_analytics_events_occurred", "occurred_at"),
         Index("ix_analytics_events_type", "event_type"),
         Index("ix_analytics_events_entity", "entity_type", "entity_id"),
+        Index("ix_analytics_events_received", "received_at"),
+        Index("ix_analytics_events_env", "environment"),
+        UniqueConstraint("site_key", "event_id", name="uq_analytics_events_site_event_id"),
         {"schema": "analytics"},
     )
 
     id = Column(BigIntPk, primary_key=True, autoincrement=True)
     occurred_at = Column(DateTime, nullable=False, default=utcnow)
+    received_at = Column(DateTime, nullable=True)
     site_key = Column(String, nullable=False, default="bds")
     session_id = Column(String, nullable=True)
     visitor_id = Column(String, nullable=True)
     user_id = Column(String, nullable=True)
     event_type = Column(String, nullable=False)
+    event_id = Column(String, nullable=True)
+    event_source = Column(String, nullable=True)
+    environment = Column(String, nullable=True)
+    clock_skew = Column(Boolean, nullable=True)
+    is_internal = Column(Boolean, nullable=True)
+    is_smoke = Column(Boolean, nullable=True)
+    payload_hash = Column(String, nullable=True)
     entity_type = Column(String, nullable=True)
     entity_id = Column(String, nullable=True)
     page_path = Column(String, nullable=True)
@@ -891,3 +902,94 @@ class DailyMetric(Base):
     entity_id = Column(String, nullable=True, default="")
     channel = Column(String, nullable=True, default="")
     value = Column(BigInteger, nullable=False, default=0)
+
+
+class ServiceSiteKey(Base):
+    __tablename__ = "service_site_keys"
+    __table_args__ = (
+        Index("ix_analytics_service_site_keys_service", "service_key"),
+        {"schema": "analytics"},
+    )
+
+    id = Column(String, primary_key=True)
+    service_key = Column(String, nullable=False)
+    public_key = Column(String, unique=True, nullable=False)
+    allowed_origins = Column(JsonType, nullable=False, default=list)
+    status = Column(String, nullable=False, default="active")
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class HlcpNonce(Base):
+    __tablename__ = "hlcp_nonces"
+    __table_args__ = (
+        UniqueConstraint("service_key", "nonce", name="uq_analytics_hlcp_nonces"),
+        Index("ix_analytics_hlcp_nonces_expires", "expires_at"),
+        {"schema": "analytics"},
+    )
+
+    id = Column(BigIntPk, primary_key=True, autoincrement=True)
+    service_key = Column(String, nullable=False)
+    nonce = Column(String(128), nullable=False)
+    used_at = Column(DateTime, nullable=False, default=utcnow)
+    expires_at = Column(DateTime, nullable=False)
+
+
+class ServiceManifest(Base):
+    __tablename__ = "service_manifests"
+    __table_args__ = (
+        UniqueConstraint("service_key", name="uq_analytics_service_manifests"),
+        {"schema": "analytics"},
+    )
+
+    id = Column(BigIntPk, primary_key=True, autoincrement=True)
+    service_key = Column(String, nullable=False)
+    status = Column(String, nullable=False, default="unreachable")
+    reason = Column(String, nullable=True)
+    payload = Column(JsonType, nullable=True)
+    effective_data_state = Column(String, nullable=True)
+    warnings = Column(JsonType, nullable=True)
+    fetched_at = Column(DateTime, nullable=True)
+    last_valid_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class ServiceHealthSample(Base):
+    __tablename__ = "service_health_samples"
+    __table_args__ = (
+        Index("ix_analytics_service_health_service_checked", "service_key", "checked_at"),
+        {"schema": "analytics"},
+    )
+
+    id = Column(BigIntPk, primary_key=True, autoincrement=True)
+    service_key = Column(String, nullable=False)
+    status = Column(String, nullable=False)
+    http_status = Column(Integer, nullable=True)
+    latency_ms = Column(Numeric(10, 2), nullable=True)
+    payload = Column(JsonType, nullable=True)
+    error = Column(String, nullable=True)
+    checked_at = Column(DateTime, nullable=False, default=utcnow)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+
+
+class HlcpRollup(Base):
+    __tablename__ = "hlcp_rollups"
+    __table_args__ = (
+        UniqueConstraint(
+            "service_key",
+            "granularity",
+            "bucket_start",
+            "metric",
+            name="uq_analytics_hlcp_rollups",
+        ),
+        Index("ix_analytics_hlcp_rollups_lookup", "service_key", "granularity", "bucket_start"),
+        {"schema": "analytics"},
+    )
+
+    id = Column(BigIntPk, primary_key=True, autoincrement=True)
+    service_key = Column(String, nullable=False)
+    granularity = Column(String(8), nullable=False)
+    bucket_start = Column(DateTime, nullable=False)
+    metric = Column(String(64), nullable=False)
+    value = Column(BigInteger, nullable=False, default=0)
+    updated_at = Column(DateTime, nullable=False, default=utcnow, onupdate=utcnow)

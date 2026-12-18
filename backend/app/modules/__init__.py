@@ -1,12 +1,12 @@
 """Ranh giới mô-đun của modular monolith.
 
 Chỉ `core`, `bds`, `analytics` đang hoạt động thật ở giai đoạn 1.
-`varena`, `iqkids`, `farm` là ranh giới dự phòng (chưa có route/schema).
+`varena`, `iqkids`, `nongsan`, `giaitri` là ranh giới dự phòng (chưa có route/schema).
 """
 
 from importlib import import_module
 
-MODULE_KEYS = ("core", "bds", "analytics", "varena", "iqkids", "farm")
+MODULE_KEYS = ("core", "bds", "analytics", "varena", "iqkids", "nongsan", "giaitri")
 
 
 def list_modules() -> list[dict]:

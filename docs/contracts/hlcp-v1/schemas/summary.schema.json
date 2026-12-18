@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://houseandlife.vn/docs/contracts/hlcp-v1/schemas/summary.schema.json",
+  "title": "HLCP/1 service summary",
+  "description": "Response thống nhất cho GET /api/cms/summary?from=&to= của dịch vụ. Metric bổ sung ngoài 6 metric chung phải có trong docs/registries/metric-catalog.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "service_key",
+    "period_from",
+    "period_to",
+    "timezone",
+    "data_state",
+    "updated_at",
+    "metrics"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "hlcp/1"
+    },
+    "service_key": {
+      "$ref": "#/$defs/service_key"
+    },
+    "period_from": {
+      "type": "string",
+      "format": "date"
+    },
+    "period_to": {
+      "type": "string",
+      "format": "date"
+    },
+    "timezone": {
+      "type": "string",
+      "default": "Asia/Ho_Chi_Minh"
+    },
+    "data_state": {
+      "enum": ["real", "partial", "demo", "not_connected"]
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "metrics": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,63}$"
+      },
+      "required": [
+        "visits",
+        "page_views",
+        "signups",
+        "active_users",
+        "conversions",
+        "affiliate_clicks"
+      ],
+      "additionalProperties": {
+        "type": ["integer", "null"],
+        "minimum": 0,
+        "description": "null = dịch vụ không áp dụng/chưa đo được metric này, không phải 0."
+      },
+      "properties": {
+        "visits": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "page_views": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "signups": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "active_users": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "conversions": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "affiliate_clicks": {
+          "type": ["integer", "null"],
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "service_key": {
+      "enum": ["houseandlife", "bds", "varena", "iqkids", "nongsan", "giaitri"]
+    }
+  }
+}
