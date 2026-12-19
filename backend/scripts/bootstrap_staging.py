@@ -75,7 +75,7 @@ def main() -> int:
                     id=new_id("sp"),
                     key=item["key"],
                     name=item["name"],
-                    domain=site_url if item["key"] == "bds" else "",
+                    domain=item.get("domain") or (site_url if item["key"] == "bds" else ""),
                     kind=item["kind"],
                     status=item["status"],
                     config=dict(item["config"]),

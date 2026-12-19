@@ -1124,12 +1124,12 @@ def test_manifest_stale_7d_and_data_state_downgrade(client, db_session, admin_he
 
 
 def test_manifest_public_url_missing_and_dashboard_hlcp_section(client, db_session, admin_headers):
-    iqkids = hlcp_registry.refresh_manifest(
-        db_session, "iqkids", fetcher=lambda url: (_ for _ in ()).throw(AssertionError("must not fetch"))
+    nongsan = hlcp_registry.refresh_manifest(
+        db_session, "nongsan", fetcher=lambda url: (_ for _ in ()).throw(AssertionError("must not fetch"))
     )
-    assert iqkids["status"] == "unreachable"
-    assert iqkids["reason"] == "public_url_missing"
-    assert iqkids["manifest"] is None
+    assert nongsan["status"] == "unreachable"
+    assert nongsan["reason"] == "public_url_missing"
+    assert nongsan["manifest"] is None
 
     _configure_service(
         client,

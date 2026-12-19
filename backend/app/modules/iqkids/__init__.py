@@ -3,7 +3,7 @@
 MODULE = {
     "key": "iqkids",
     "name": "IQ Kids",
-    "status": "planned",
+    "status": "active",
     "schema": "iqkids",
     "features": [],
 }

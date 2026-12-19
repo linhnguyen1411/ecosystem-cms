@@ -43,7 +43,19 @@ PRODUCT_SEEDS = [
     ("houseandlife", "House & Life", "brand", "active", {"path": "/house-and-life", "features": {}}),
     ("bds", "Bất động sản", "flagship", "active", {"path": "/", "features": {"listings": True}}),
     ("varena", "V-Arena", "satellite", "planned", {"path": "/varena", "features": {}}),
-    ("iqkids", "IQ Kids", "satellite", "planned", {"path": "/iqkids", "features": {}}),
+    (
+        "iqkids",
+        "IQ Kids",
+        "satellite",
+        "active",
+        {
+            "path": "/iqkids",
+            "features": {},
+            "public_url": "https://iqkids.houseandlife.vn",
+            "admin_url": "https://iqkids.houseandlife.vn/admin",
+            "admin_enabled": True,
+        },
+    ),
     ("nongsan", "Nông Sản Xanh", "satellite", "planned", {"path": "/nongsan", "features": {}}),
     ("giaitri", "Giải trí", "satellite", "planned", {"path": "/giaitri", "features": {}}),
 ]
@@ -99,7 +111,7 @@ def main() -> int:
             existing = db.query(SiteProduct).filter(SiteProduct.key == key).first()
             if existing:
                 continue
-            domain = get_site_url() if key == "bds" else ""
+            domain = get_site_url() if key == "bds" else ("iqkids.houseandlife.vn" if key == "iqkids" else "")
             db.add(
                 SiteProduct(
                     id=new_id("sp"),

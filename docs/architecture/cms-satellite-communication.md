@@ -136,5 +136,7 @@ placement chuẩn, client summary + dashboard hai nguồn); V-Arena và BĐS đ�
 `/api/health`, `/api/cms/summary` theo `hlcp/1` và gọi được bằng HMAC. Tuy vậy **chưa vệ tinh nào
 đạt chuẩn `hlcp/1` đầy đủ**: V-Arena/BĐS khai `data_state: partial`, placement production vẫn tắt,
 BĐS dùng adapter relay phía server (browser chưa nhúng SDK), chưa có số liệu đối chiếu thực tế và
-chưa quan sát event chuẩn mới nào từ production; House & Life, IQ Kids/Nông Sản Xanh/Giải trí chưa
-kết nối chuẩn.
+chưa quan sát event chuẩn mới nào từ production; House & Life, Nông Sản Xanh/Giải trí chưa
+kết nối chuẩn; IQ Kids đã live (2026-12-18) với manifest (`status: live`, `data_state: real`,
+`contractVersion: 2026-12-satellite-v1`), `/api/health` và `/api/cms/summary` (yêu cầu HMAC) phản
+hồi thật nhưng manifest/health còn định dạng riêng, chưa theo schema `hlcp/1`.

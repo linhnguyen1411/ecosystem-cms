@@ -215,19 +215,19 @@ def test_landing_ssr_seo_content_and_preview_vs_production(client):
     assert "Giả định: giá chuyển nhượng theo hợp đồng làm căn cứ tính thuế phí" in html
     assert "Giả định: giá bán và diện tích bạn nhập là đúng thực tế" in html
 
-    # Life services: V-Arena is live, remaining three are upcoming plain text.
+    # Life services: V-Arena and IQ Kids are live, remaining two are upcoming plain text.
     assert 'id="life"' in html
     assert "Life · Tiện ích gia đình" in html
     assert 'Sau cánh cửa nhà, <em class="hl-italic">cuộc sống bắt đầu</em>' in html
     assert (
-        "V-Arena đã chính thức ra mắt. IQ Kids, Nông Sản Xanh và Giải trí đang được chuẩn bị ra mắt"
+        "V-Arena và IQ Kids đã chính thức ra mắt. Nông Sản Xanh và Giải trí đang được chuẩn bị ra mắt"
     ) in html
     for name in ("V-Arena", "IQ Kids", "Nông Sản Xanh", "Giải trí"):
         assert name in html
     assert html.count('<span class="life-badge">Sắp ra mắt</span>') == 2
     assert '<span class="life-badge">Đang hoạt động</span>' in html
-    assert html.count('<span class="life-badge">Đang hoạt động</span>') == 1
-    assert "Học mà chơi" in html
+    assert html.count('<span class="life-badge">Đang hoạt động</span>') == 2
+    assert "Học mà chơi" not in html
     assert "không gian giáo dục riêng biệt" in html
     assert html.count('href="https://v-arena.houseandlife.vn"') == 3
     assert (
@@ -236,15 +236,20 @@ def test_landing_ssr_seo_content_and_preview_vs_production(client):
     ) in html
     assert "Khám phá V-Arena ↗" in html
     assert "varena.houseandlife.vn" not in html.replace("v-arena.houseandlife.vn", "")
+    assert html.count('href="https://iqkids.houseandlife.vn"') == 3
+    assert (
+        'Địa chỉ: <a href="https://iqkids.houseandlife.vn" target="_blank" rel="noopener" '
+        'data-hol-event="cta_click" data-cta-location="life_iqkids">iqkids.houseandlife.vn ↗</a>'
+    ) in html
+    assert "Khám phá IQ Kids ↗" in html
     for domain in (
-        "iqkids.houseandlife.vn",
         "nongsan.houseandlife.vn",
         "game.houseandlife.vn",
     ):
         assert f"Sắp ra mắt tại: <span>{domain}</span>" in html
         assert f'href="https://{domain}"' not in html
         assert f'href="http://{domain}"' not in html
-    assert html.count("data-life-signup=") == 3
+    assert html.count("data-life-signup=") == 2
     assert "Chơi thử ngay ↓" in html
     assert "farm-market.webp" in html and "iqkids-study.webp" in html and "varena-badminton.webp" in html
     assert "family-living.webp" in html
@@ -288,9 +293,10 @@ def test_landing_ssr_seo_content_and_preview_vs_production(client):
     ):
         assert title in html
     assert "houseandlife.vn — Hệ sinh thái dịch vụ House &amp; Life" in html
-    assert html.count("· Sắp ra mắt") == 3
+    assert html.count("· Sắp ra mắt") == 2
     assert "bdsnamdanang.vn ↗" in html
     assert 'data-cta-location="domain_map">v-arena.houseandlife.vn ↗</a>' in html
+    assert 'data-cta-location="domain_map">iqkids.houseandlife.vn ↗</a>' in html
 
     # Contact: toggle + compose flow only, honest hint, no fake send.
     assert 'id="lien-he"' in html
@@ -357,6 +363,7 @@ def test_landing_ssr_seo_content_and_preview_vs_production(client):
 
 def test_config_api_assets_and_safety_routes(client, monkeypatch):
     monkeypatch.setenv("VARENA_PUBLIC_URL", "https://v-arena.houseandlife.vn")
+    monkeypatch.setenv("IQKIDS_PUBLIC_URL", "https://iqkids.houseandlife.vn")
     cfg = client.get("/api/public/house-and-life/config")
     assert cfg.status_code == 200
     assert cfg.headers.get("cache-control") == "no-store"
@@ -381,7 +388,11 @@ def test_config_api_assets_and_safety_routes(client, monkeypatch):
     assert varena["status_label"] == "Đang hoạt động" and varena["is_open"] is True
     assert varena["href"] == "https://v-arena.houseandlife.vn" and varena["external"] is True
     assert varena["cta"] == "Khám phá"
-    for key in ("iqkids", "nongsan", "giaitri"):
+    iqkids = services["iqkids"]
+    assert iqkids["status_label"] == "Đang hoạt động" and iqkids["is_open"] is True
+    assert iqkids["href"] == "https://iqkids.houseandlife.vn" and iqkids["external"] is True
+    assert iqkids["cta"] == "Khám phá"
+    for key in ("nongsan", "giaitri"):
         assert services[key]["status_label"] == "Sắp ra mắt"
         assert services[key]["is_open"] is False
         assert services[key]["href"] == ""

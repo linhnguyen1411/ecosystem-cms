@@ -9,7 +9,7 @@ Sáu service key duy nhất (nguồn: `backend/app/services/services_registry.py
 | `houseandlife` | House & Life | `brand` (thương hiệu mẹ) | active |
 | `bds` | Bất động sản | `flagship` | active |
 | `varena` | V-Arena | `satellite` | planned |
-| `iqkids` | IQ Kids | `satellite` | planned |
+| `iqkids` | IQ Kids | `satellite` | active |
 | `nongsan` | Nông Sản Xanh | `satellite` | planned |
 | `giaitri` | Giải trí | `satellite` | planned |
 

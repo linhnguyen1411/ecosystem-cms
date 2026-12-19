@@ -49,6 +49,11 @@ def test_service_config_defaults_update_validation_and_audit(client, db_session,
     assert services["giaitri"]["name"] == "Giải trí"
     assert services["varena"]["admin_enabled"] is False
     assert services["varena"]["configured"] is False
+    assert services["iqkids"]["status"] == "active"
+    assert services["iqkids"]["domain"] == "iqkids.houseandlife.vn"
+    assert services["iqkids"]["public_url"] == "https://iqkids.houseandlife.vn"
+    assert services["iqkids"]["admin_url"] == "https://iqkids.houseandlife.vn/admin"
+    assert services["iqkids"]["admin_enabled"] is True
 
     updated = client.put(
         "/api/service-cms/services/varena",

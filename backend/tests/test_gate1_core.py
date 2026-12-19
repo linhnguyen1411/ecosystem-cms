@@ -170,6 +170,7 @@ def test_site_products_crud_rbac_validation_public_and_audit(client, db_session,
     assert statuses["core"] == "active"
     assert statuses["bds"] == "active"
     assert statuses["varena"] == "planned"
+    assert statuses["iqkids"] == "active"
     assert client.get("/api/modules", headers=member_headers).status_code == 403
 
 
@@ -462,7 +463,17 @@ def test_alembic_upgrade_and_downgrade_on_sqlite(tmp_path):
             "payload_hash",
         } <= event_columns
         version = conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-        assert version == "0003_hlcp_ingestion"
+        assert version == "0004_iqkids_live"
+        iqkids = conn.execute(
+            "SELECT status, domain, config FROM site_products WHERE key='iqkids'"
+        ).fetchone()
+        assert iqkids is not None
+        assert iqkids[0] == "active"
+        assert iqkids[1] == "iqkids.houseandlife.vn"
+        iqkids_config = json.loads(iqkids[2])
+        assert iqkids_config["public_url"] == "https://iqkids.houseandlife.vn"
+        assert iqkids_config["admin_url"] == "https://iqkids.houseandlife.vn/admin"
+        assert iqkids_config["admin_enabled"] is True
     finally:
         conn.close()
 
@@ -509,8 +520,14 @@ def test_seed_dev_refuses_production_and_is_idempotent_on_dev_sqlite(tmp_path):
         assert statuses["houseandlife"] == "active"
         assert statuses["bds"] == "active"
         assert statuses["varena"] == "planned"
+        assert statuses["iqkids"] == "active"
         assert statuses["nongsan"] == "planned"
         assert statuses["giaitri"] == "planned"
+        iqkids_domain, iqkids_config = conn.execute(
+            "SELECT domain, config FROM site_products WHERE key='iqkids'"
+        ).fetchone()
+        assert iqkids_domain == "iqkids.houseandlife.vn"
+        assert json.loads(iqkids_config)["public_url"] == "https://iqkids.houseandlife.vn"
         assert "farm" not in statuses and "game" not in statuses
         assert conn.execute("SELECT COUNT(*) FROM affiliate_links").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM events WHERE event_type='affiliate_click'").fetchone()[0] == 1

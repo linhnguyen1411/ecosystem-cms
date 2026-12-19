@@ -115,6 +115,10 @@ là API-first (BĐS thêm manifest/health/summary + browser gửi event qua SDK 
 
 ### 2.5 IQ Kids, Nông Sản Xanh, Giải trí
 
+**Cập nhật 2026-12-18:** IQ Kids đã live tại `https://iqkids.houseandlife.vn` (bằng chứng và phạm vi
+đã cập nhật ở mục 8 bên dưới); bảng dưới đây giữ nguyên hiện trạng kiểm toán 2026-12-17 cho Nông Sản
+Xanh/Giải trí và trạng thái trước khi IQ Kids lên sóng.
+
 | Hạng mục | Hiện trạng | Bằng chứng |
 | --- | --- | --- |
 | Registry | Đã có service key/module planned `iqkids`, `nongsan`, `giaitri`; seed tạo `site_products` status `planned`, không domain | `app/services/services_registry.py`, `app/modules/{iqkids,nongsan,giaitri}/__init__.py`, `scripts/seed_dev.py`, test `test_gate1_core.py` |
@@ -295,3 +299,43 @@ CMS `HLCP_VARENA_HMAC_SECRET`, `HLCP_BDS_HMAC_SECRET`, `HLCP_ALLOWED_ORIGINS_VAR
   manifest/health hlcp/1. Không tuyên bố "đạt chuẩn" cho tới khi hoàn tất checklist
   [satellite-onboarding-checklist.md](satellite-onboarding-checklist.md) và có bằng chứng đối chiếu
   thực tế.
+
+## 8. Cập nhật IQ Kids lên sóng 2026-12-18 (local, chưa deploy production)
+
+Kiểm tra read-only ngày 2026-12-18 (không sửa production, không đổi DNS/nginx/DB):
+
+- `https://iqkids.houseandlife.vn` → `200` (nginx, SPA Vite); `/admin` → `200`.
+  `https://iqkids.odxpo.com` chỉ còn `301` sang `https://bdsnamdanang.vn/` — không phải domain IQ Kids.
+- `/.well-known/house-life-service.json` → `200`: `serviceKey: iqkids`, `displayName: IQ Kids`,
+  `status: live`, `data_state: real` (do manifest khai, chưa có số liệu đối chiếu), `public_url:
+  https://iqkids.houseandlife.vn`, `admin_url: https://iqkids.houseandlife.vn/admin`, các URL
+  manifest/health/summary/endpoints đầy đủ, capabilities `analytics`, `affiliate_placements`,
+  `learning_games`, `scratch_courses`, `classrooms`, placement `iqkids:parent-article-end`,
+  `iqkids:result`. Manifest dùng format legacy `contractVersion: 2026-12-satellite-v1`, **không**
+  phải schema `hlcp/1`.
+- `https://iqkids.houseandlife.vn/api/health` → `200`: `status: online`, database `ok`, cms
+  `connected`; format legacy, **không** phải schema health `hlcp/1`.
+- `/api/cms/summary` → `401` khi không có HMAC (đúng); chưa xác minh payload theo schema hlcp/1.
+
+Thay đổi code/docs trong repo `F:\workspace\ecosystem-cms` (chưa commit, chưa deploy):
+
+- Landing House & Life (`backend/app/templates/house_and_life.html`): IQ Kids chuyển từ "Sắp ra mắt"
+  sang thẻ "Đang hoạt động" có link `https://iqkids.houseandlife.vn` (card + domain map); dòng giới
+  thiệu ghi V-Arena và IQ Kids đã ra mắt, Nông Sản Xanh và Giải trí vẫn đang chuẩn bị; Nông Sản
+  Xanh/Giải trí giữ form đăng ký nhận tin, không có link live.
+- CMS registry: `backend/app/services/services_registry.py`, `backend/app/modules/iqkids/__init__.py`,
+  `backend/scripts/seed_dev.py`, `backend/scripts/bootstrap_staging.py` chuyển `iqkids` sang
+  `status: active`, domain `iqkids.houseandlife.vn`, `public_url/admin_url/admin_enabled`.
+- Migration mới `backend/migrations/versions/0004_iqkids_live.py` (idempotent: cập nhật/thêm dòng
+  `site_products` key `iqkids` sang active + URL live; downgrade trả về planned/trống). **Chưa chạy**
+  trên production.
+- Test cập nhật: `backend/tests/test_house_and_life.py`, `test_gate1_core.py`, `test_service_cms.py`,
+  `test_hlcp_ingestion.py`; kèm `test_hlcp_contract.py` chạy xanh.
+- Docs cập nhật: `docs/registries/services.md`, `docs/architecture/service-registry.md`,
+  `docs/architecture/cms-satellite-communication.md`, `deploy/env/ecosystem-cms.env.example`
+  (`IQKIDS_PUBLIC_URL=https://iqkids.houseandlife.vn` dạng comment).
+
+Còn thiếu để đạt chuẩn hlcp/1 (không tuyên bố đạt chuẩn): manifest/health IQ Kids cần chuyển sang
+schema hlcp/1; cần kiểm chứng summary HMAC đúng schema; chưa có event chuẩn `hlcp/1` nào trong CMS từ
+IQ Kids; production CMS cần deploy code + chạy migration `0004_iqkids_live` + đặt biến
+`IQKIDS_PUBLIC_URL` (cần duyệt riêng) thì landing/CMS production mới hiển thị IQ Kids live.
